@@ -77,6 +77,59 @@ describe("command line", () => {
     expect(r.out.match(/^http/gm)).toHaveLength(1);
   });
 
+  it("usage errors say what is wrong, then print the usage", () => {
+    const cases: [string[], string][] = [
+      [[], "no URL given"],
+      [["--bogus"], "unknown option --bogus"],
+      [["--parsers", "perl", "x"], "--parsers takes names from whatwg, rfc3986, python, go, java"],
+      [["--parsers"], "--parsers takes names from whatwg, rfc3986, python, go, java"],
+      [["--fail-on", "urgent", "x"], "--fail-on takes high, medium, low, info or none"],
+      [["--fail-on"], "--fail-on takes high, medium, low, info or none"],
+      [["--file"], "--file needs a path"],
+      [["--allow"], "--allow needs a list of hosts"],
+    ];
+    for (const [args, msg] of cases) {
+      const r = run(args);
+      expect(r.code, args.join(" ")).toBe(2);
+      expect(r.out).toBe("");
+      expect(r.err, args.join(" ")).toMatch(new RegExp(`^urlsift: ${msg.replace(/[.*+?^${}()|[\]\\-]/g, "\\$&")}\n\nusage: urlsift \\[options\\] URL\\.\\.\\.\n`));
+      expect(r.err).toContain("--parsers LIST     comma-separated subset of whatwg,rfc3986,python,go,java\n");
+    }
+    const help = run(["--help"]);
+    expect(help.out).toMatch(/^usage: urlsift \[options\] URL\.\.\.\n/);
+    expect(run(["-h"]).out).toBe(help.out);
+    expect(help.err).toBe("");
+  });
+
+  it("says which file it cannot read", () => {
+    const r = run(["--file", "missing\u001b"]);
+    expect(r.err).toBe("urlsift: cannot read missing\\u{1B}: ENOENT\n");
+  });
+
+  it("reads an allow-list with spaces and empty entries, and a file with CRLF or LF lines", () => {
+    const r = run(["--allow", " , a.com ,", "--file", "l"], { l: "http://a.com\\@b.com/\r\nhttp://c.com/\n\nhttp://d.com/" });
+    expect(r.out.match(/^http\S*$/gm)).toEqual(["http://a.com\\@b.com/", "http://c.com/", "http://d.com/"]);
+    expect(r.out).toContain("US102 high   the host passes the allow-list for whatwg, but b.com (python) is not on it");
+    expect(run(["--allow", ",", "http://a.com\\@b.com/"]).out).not.toContain("US102");
+  });
+
+  it("--parsers trims names; arguments after the file are URLs too", () => {
+    expect(run(["--parsers", " go , java", "http://a.com/"]).out).toBe("http://a.com/\n  go       host a.com, port 80, path /; connects to a.com\n  java     host a.com, port 80, path /; connects to a.com\n\nno findings\n");
+    expect(run(["--file", "l", "http://b.com/"], { l: "http://a.com/" }).out.match(/^http\S*$/gm)).toEqual(["http://a.com/", "http://b.com/"]);
+    expect(run(["--", "-x", "--y"]).out.match(/^-\S*$/gm)).toEqual(["-x", "--y"]);
+  });
+
+  it("exits 1 if any URL has a finding at the threshold", () => {
+    expect(run(["https://example.com/", "http://0x7f.1/"]).code).toBe(1);
+    expect(run(["http://0x7f.1/", "https://example.com/"]).code).toBe(1);
+  });
+
+  it("takes a URL of exactly the limit", () => {
+    const url = "http://a.com/" + "x".repeat(8192 - 13);
+    expect(url.length).toBe(8192);
+    expect(run([url]).err).toBe("");
+  });
+
   it("takes everything after -- as URLs", () => {
     expect(run(["--", "--json"]).out).toContain("--json\n");
   });
