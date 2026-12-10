@@ -93,6 +93,8 @@ function bidiOk(label: readonly number[]): boolean {
 export interface Options {
   useStd3AsciiRules: boolean;
   verifyDnsLength: boolean;
+  // Only for the differential test against Node; the URL Standard always checks.
+  checkBidi?: boolean;
 }
 
 function valid(label: readonly number[], opts: Options): boolean {
@@ -143,7 +145,7 @@ function processDomain(domain: string, opts: Options): { labels: number[][]; err
     } else if (!valid(label, opts)) error = true;
   }
   const isBidiDomain = labels.some((l) => l.some((cp) => ["R", "AL", "AN"].includes(bidiClass(cp))));
-  if (isBidiDomain && labels.some((l) => l.length > 0 && !bidiOk(l))) error = true;
+  if (opts.checkBidi !== false && isBidiDomain && labels.some((l) => l.length > 0 && !bidiOk(l))) error = true;
   return { labels, error };
 }
 

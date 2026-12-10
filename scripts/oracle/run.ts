@@ -3,6 +3,7 @@
 //   node scripts/oracle/run.ts corpus OUT [COUNT] [SEED]   write OUT/inputs.json
 //   node scripts/oracle/run.ts check PARSER OUT            compare OUT/PARSER.json with the model
 //   node scripts/oracle/run.ts cross OUT                   where the real parsers disagree
+//   node scripts/oracle/run.ts findings OUT                how often each finding fires
 //
 // The real parsers are run over OUT/inputs.json by the harness next to this
 // file (python_urlsplit.py, go/main.go, java/UriOracle.java), one process per
@@ -10,6 +11,7 @@
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { analyze } from "../../src/findings.ts";
 import { corpus } from "./corpus.ts";
 import { MODELS, type Oracle, type ParserName } from "./models.ts";
 
@@ -83,6 +85,19 @@ function cross(out: string): number {
   return 0;
 }
 
+// How often each finding fires over the corpus, from the models (which the
+// checks above hold to the real parsers).
+function findingCounts(out: string): number {
+  const inputs = readJson<string[]>(join(out, "inputs.json"));
+  const counts = new Map<string, number>();
+  for (const input of inputs) {
+    for (const id of new Set(analyze(input).findings.map((f) => f.id))) counts.set(id, (counts.get(id) ?? 0) + 1);
+  }
+  console.log(`${inputs.length} inputs; inputs with each finding:`);
+  for (const [id, n] of [...counts].sort()) console.log(`  ${id}: ${n}`);
+  return 0;
+}
+
 function main(): number {
   if (mode === "corpus" && a) {
     mkdirSync(a, { recursive: true });
@@ -93,7 +108,8 @@ function main(): number {
   }
   if (mode === "check" && a && b && a in MODELS) return check(a as ParserName, b);
   if (mode === "cross" && a) return cross(a);
-  console.error("usage: run.ts corpus OUT [COUNT] [SEED] | check PARSER OUT | cross OUT");
+  if (mode === "findings" && a) return findingCounts(a);
+  console.error("usage: run.ts corpus OUT [COUNT] [SEED] | check PARSER OUT | cross OUT | findings OUT");
   return 2;
 }
 

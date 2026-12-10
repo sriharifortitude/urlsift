@@ -4,6 +4,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { type Address, dottedQuad, formatAddress, ipv6 } from "../../src/address.ts";
+import { decode } from "../../src/idna/punycode.ts";
+import { toASCII } from "../../src/idna/uts46.ts";
 import { goParse } from "../../src/parsers/go.ts";
 import { readAll } from "../../src/readings.ts";
 import { javaURI } from "../../src/parsers/java.ts";
@@ -39,10 +41,21 @@ function whatwgReal(input: string): Result {
   }
 }
 
+// Node's host, decoded back to Unicode, fails UTS 46 with CheckBidi and
+// passes, unchanged, without it.
+function onlyBidi(hostname: string): boolean {
+  const unicode = hostname
+    .split(".")
+    .map((l) => (l.startsWith("xn--") ? String.fromCodePoint(...(decode(l.slice(4)) ?? [])) : l))
+    .join(".");
+  const opts = { useStd3AsciiRules: false, verifyDnsLength: false };
+  return toASCII(unicode, opts) === null && toASCII(unicode, { ...opts, checkBidi: false }) === hostname;
+}
+
 // Where Node's URL (ada) and the URL Standard part ways. The model follows
 // the standard; the README describes each.
-function nodeDiffers(input: string, real: Result, model: Result): string | undefined {
-  if (real !== null && model === null && /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/.test(input)) {
+function nodeDiffers(_input: string, real: Result, model: Result): string | undefined {
+  if (real !== null && model === null && onlyBidi(real.hostname as string)) {
     return "Node accepts a label that breaks the RFC 5893 bidi rule, which UTS 46 applies to every label of a bidi domain name";
   }
   if (real === null && model !== null && /(^|\.)xn--/.test(String(model.hostname))) {

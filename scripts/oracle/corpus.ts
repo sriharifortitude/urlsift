@@ -21,6 +21,7 @@ const HOSTS = [
   "a.com&@b.com", "a.com;b.com", "a.com,b.com", "a\u200bcom", "\u0130.com", "\u2100.com", "a\u2044b.com", "\u0430.com", "xn--",
   "xn--a", "a..b", "a.com=", "a{b}.com", "a|b.com", "a^b.com", "a`b.com", "a\"b.com", "a<b>.com", "a'b.com", "a*b.com", "a!b.com",
   "a~b.com", "a$b.com", "a+b.com", "a(b).com", "1.2.3", "1.2", "0x", "0x.0x.0x.0x", "0xg.1", "1e1.1",
+  "a\u05d0.com", "\u05d0a.com", "\u05d0\u05d1.com", "\u0627\u0661.com", "a\u200cb.com", "\u094d\u200d.com",
 ];
 const PORTS = ["", "", "", ":80", ":443", ":8080", ":080", ":0080", ":", ":65535", ":65536", ":99999999999", ":+80", ":8 0", ":1:2", ":0x50", ":\uff18\uff10", ":-1", ":0", ":80a", "::80"];
 const PATHS = [
