@@ -89,10 +89,19 @@ export function findings(input: string, readings: readonly Reading[], opts: Opti
   for (const [key, ps] of internal) {
     const t = withTarget.find((r) => r.parser === ps[0])?.target as Target;
     const what = t.class?.what ?? "";
-    const hidden = t.kind === "address" && (/IPv6 address$/.test(what) || !input.toLowerCase().includes(key));
+    // A zone is left out of the comparison: US112 reports it.
+    const hidden = t.kind === "address" && (/IPv6 address$/.test(what) || !input.toLowerCase().includes(key.replace(/%.*/, "")));
     if (hidden) {
-      const spellings = [...new Set(withTarget.filter((r) => ps.includes(r.parser) && strip(r.host ?? "") !== key).map((r) => q(r.host)))];
-      add("US103", "high", `${names(ps)} connect${ps.length === 1 ? "s" : ""} to ${key}, ${what}, from a host written as ${spellings.join(" or ")}, which a check that compares text would not recognise`, ps);
+      // The hosts these parsers return, once each, ignoring case and brackets.
+      const spellings = new Map<string, string>();
+      for (const r of withTarget) {
+        const h = r.host ?? "";
+        if (ps.includes(r.parser) && strip(h) !== key && !spellings.has(strip(h))) spellings.set(strip(h), q(h));
+      }
+      const from = spellings.size > 0
+        ? `from a host written as ${[...spellings.values()].join(" or ")}, which a check that compares text would not recognise`
+        : `though the URL never spells it ${key}, so a check that compares text would not recognise it`;
+      add("US103", "high", `${names(ps)} connect${ps.length === 1 ? "s" : ""} to ${key}, ${what}, ${from}`, ps);
     } else add("US104", "medium", `${names(ps)} connect${ps.length === 1 ? "s" : ""} to ${key}, ${what}`, ps);
   }
 

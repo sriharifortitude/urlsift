@@ -59,7 +59,7 @@ http://[::ffff:169.254.169.254]/latest/meta-data/
   python   host ::ffff:169.254.169.254, port 80, path /latest/meta-data/; connects to ::ffff:a9fe:a9fe
   go       host ::ffff:169.254.169.254, port 80, path /latest/meta-data/; connects to ::ffff:a9fe:a9fe
   java     host [::ffff:169.254.169.254], port 80, path /latest/meta-data/; connects to ::ffff:a9fe:a9fe
-  US103 high   whatwg, rfc3986, python, go, java connect to ::ffff:a9fe:a9fe, the cloud metadata service (AWS, GCP, Azure, OCI and others), as an IPv4-mapped IPv6 address, from a host written as "[::ffff:169.254.169.254]" or "::ffff:169.254.169.254", which a check that compares text would not recognise
+  US103 high   whatwg, rfc3986, python, go, java connect to ::ffff:a9fe:a9fe, the cloud metadata service (AWS, GCP, Azure, OCI and others), as an IPv4-mapped IPv6 address, from a host written as "[::ffff:169.254.169.254]", which a check that compares text would not recognise
 
 1 finding(s): 1 high
 ```
@@ -121,8 +121,8 @@ about.
 | --- | --- | --- |
 | US101 | high | The parsers connect to different hosts |
 | US102 | high | With `--allow`: a parser's host is on the allow-list, and another parser connects to a host that is not |
-| US103 | high | A parser connects to an internal address that the URL does not spell in its usual form (`0x7f.1`, `2130706433`, `0177.0.0.1`, an IPv4 address inside IPv6) |
-| US104 | medium | A parser connects to an internal address written plainly, or to `localhost` or a metadata service's name |
+| US103 | high | A parser connects to an internal address that the URL does not spell in its usual form (`0x7f.1`, `2130706433`, `0177.0.0.1`, `%31%32%37.0.0.1`, an IPv4 address inside IPv6) |
+| US104 | medium | A parser connects to an internal address written plainly (a zone identifier aside), or to `localhost` or a metadata service's name |
 | US105 | medium | The parsers use different ports |
 | US106 | low | Some parsers reject the URL and others accept it |
 | US107 | low | The parsers see different paths |

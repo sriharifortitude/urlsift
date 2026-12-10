@@ -199,3 +199,82 @@ describe("RFC 3986", () => {
     for (const a of ["", ":", "1:2:3:4:5:6:7", "1:2:3:4:5:6:7:8:9", "1::2::3", "12345::", "::01.2.3.4", "1:2:3:4:5:6:7::1.2.3.4", ":1::"]) expect(isRfc3986IPv6(a), a).toBe(false);
   });
 });
+
+describe("finding messages", () => {
+  const message = (url: string, id: string, allow?: string[]): string | undefined =>
+    analyze(url, allow ? { allow } : {}).findings.find((f) => f.id === id)?.message;
+
+  it("US101, US102: each target once, with the parsers that reach it", () => {
+    expect(message("http://0x7f.1/", "US101")).toBe("the parsers connect to different hosts: 127.0.0.1 (whatwg, python), 0x7f.1 (rfc3986, go)");
+    expect(message("http://a.com\\@b.com/", "US102", [" a.com ", ""])).toBe("the host passes the allow-list for whatwg, but b.com (python) is not on it");
+    const f = analyze("http://a.com\\@b.com/", { allow: ["a.com"] }).findings.find((x) => x.id === "US102");
+    expect(f?.parsers).toEqual(["whatwg", "python"]);
+    expect(ids("http://a.com\\@b.com/", [])).not.toContain("US102");
+    expect(ids("http://a.com\\@b.com/", ["c.com", "a.com"])).toContain("US102");
+  });
+
+  it("US103 names the spellings once each, or says the URL never spells the address", () => {
+    expect(message("http://0x7f.1/", "US103")).toBe(
+      "whatwg, python connect to 127.0.0.1, loopback (127.0.0.0/8), from a host written as \"0x7f.1\", which a check that compares text would not recognise",
+    );
+    expect(message("http://[::FFFF:127.0.0.1]/", "US103")).toBe(
+      "whatwg, rfc3986, python, go, java connect to ::ffff:7f00:1, loopback (127.0.0.0/8), as an IPv4-mapped IPv6 address, from a host written as \"[::FFFF:127.0.0.1]\", which a check that compares text would not recognise",
+    );
+    expect(message("http://%31%32%37.0.0.1/", "US103")).toBe(
+      "whatwg connects to 127.0.0.1, loopback (127.0.0.0/8), though the URL never spells it 127.0.0.1, so a check that compares text would not recognise it",
+    );
+  });
+
+  it("US104: an address written plainly, a zone aside", () => {
+    expect(message("http://127.0.0.1/", "US104")).toBe("whatwg, rfc3986, python, go, java connect to 127.0.0.1, loopback (127.0.0.0/8)");
+    expect(message("http://[::1]/", "US104")).toBe("whatwg, rfc3986, python, go, java connect to ::1, IPv6 loopback");
+    const zoned = analyze("http://[fe80::1%25eth0]/").findings;
+    expect(zoned.map((f) => f.id)).toEqual(["US101", "US104", "US104", "US106", "US112"]);
+    expect(zoned[2]?.message).toBe("go connects to fe80::1%eth0, IPv6 link-local (fe80::/10)");
+    expect(zoned[4]?.message).toBe("python, go, java read an IPv6 zone identifier, which picks the network interface");
+    expect(message("http://[fe80::1%eth0]/", "US112")).toBe("python, java read an IPv6 zone identifier, which picks the network interface");
+  });
+
+  it("US105 to US108", () => {
+    expect(message("ftp://a.com\\@xn--fa-hia.de:443/", "US105")).toBe("the parsers use different ports: 21 (whatwg), 443 (python)");
+    expect(message("http://a\tb.com/", "US106")).toBe("rfc3986, go, java reject the URL; whatwg, python accept it");
+    expect(message("http://faß.de/", "US106")).toBe("rfc3986 rejects the URL; whatwg, python, go, java accept it");
+    expect(message("http://a.com/a/../b", "US107")).toBe("the parsers see different paths: \"/b\" (whatwg), \"/a/../b\" (rfc3986, python, go, java)");
+    expect(ids("http://a.com")).not.toContain("US107");
+    expect(message("http://u:p@a.com/", "US108")).toBe(
+      "whatwg, rfc3986, python, go, java find userinfo in the URL (\"u\"); a reader who takes the text before \"@\" for the host is misled",
+    );
+    expect(message("http://a.com\\@b.com/", "US108")).toBe(
+      "python finds userinfo in the URL (\"a.com\\\"); a reader who takes the text before \"@\" for the host is misled",
+    );
+    expect(ids("http://@a.com/")).not.toContain("US108");
+  });
+
+  it("US109 to US111", () => {
+    expect(message("http://a.com/ ", "US109")).toBe(
+      "the URL holds tabs, line breaks, or leading or trailing control characters or spaces, which WHATWG and Python remove before parsing and the others do not",
+    );
+    expect(ids("http://a.com/a b")).not.toContain("US109");
+    expect(ids("http://a.com/\u0001x")).not.toContain("US109");
+    expect(message("http:\\\\a.com\\", "US110")).toBe("the URL holds a backslash, which WHATWG reads as \"/\" in http(s), ws(s), ftp and file URLs and the others do not");
+    const idn = analyze("http://faß.de/").findings.find((f) => f.id === "US111");
+    expect(idn?.message).toBe(
+      "the host is not ASCII: WHATWG maps it with UTS 46, Python's socket module would encode it with IDNA 2003 (not modelled), and Go and Java pass it on as it is",
+    );
+    expect(idn?.parsers).toEqual(["python", "go"]);
+    // Mapped to ASCII by WHATWG only, and Java gives no host.
+    expect(ids("http://ａ.com/")).toContain("US111");
+    expect(ids("http://xn--fa-hia.de/")).toEqual([]);
+    expect(ids("http://a.com/é")).not.toContain("US111");
+  });
+
+  it("orders by severity and then number", () => {
+    expect(ids("http://a.com\\@0x7f.1/")).toEqual(["US101", "US103", "US106", "US107", "US108", "US110"]);
+    expect(ids("http://u@127.0.0.1/a/../b")).toEqual(["US104", "US107", "US108"]);
+  });
+
+  it("names the limit when it refuses an input", () => {
+    expect(() => analyze("a".repeat(MAX_INPUT + 1))).toThrow("the URL is longer than 8192 characters");
+    expect(() => analyze("a".repeat(MAX_INPUT))).not.toThrow();
+  });
+});
