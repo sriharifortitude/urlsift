@@ -3,6 +3,7 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { goParse } from "../../src/parsers/go.ts";
 import { urlsplit } from "../../src/parsers/python.ts";
 import { api, parse } from "../../src/whatwg/url.ts";
 
@@ -57,6 +58,26 @@ function pythonShape(r: Result): Result {
   return { ...r, portError: r.portError !== null };
 }
 
+const GO_FIELDS = ["scheme", "opaque", "user", "username", "password", "passwordSet", "host", "path", "rawPath", "omitHost", "forceQuery", "rawQuery", "fragment", "rawFragment", "hostname", "port"] as const;
+const hex = (s: string): string => [...s].map((c) => c.charCodeAt(0).toString(16).padStart(2, "0")).join("");
+
+// The harness leaves out empty strings and false; both sides are filled in
+// to the same set of keys.
+function goShape(r: Result): Result {
+  if (r === null || (r.error !== null && r.error !== undefined)) return { error: true };
+  return Object.fromEntries(GO_FIELDS.map((k) => [k, r[k] ?? (k === "user" || k === "passwordSet" || k === "omitHost" || k === "forceQuery" ? false : "")]));
+}
+
+function goModel(input: string): Result {
+  const u = goParse(input);
+  if (u.error !== null) return { error: true };
+  const flat: Record<string, unknown> = { error: null, user: u.user !== null, username: hex(u.user?.username ?? ""), password: hex(u.user?.password ?? ""), passwordSet: u.user?.passwordSet ?? false, omitHost: u.omitHost, forceQuery: u.forceQuery };
+  for (const k of ["scheme", "opaque", "host", "path", "rawPath", "rawQuery", "fragment", "rawFragment", "hostname", "port"] as const) flat[k] = hex(u[k]);
+  return goShape(flat);
+}
+
+const fromHex = (h: string): string => new TextDecoder().decode(Uint8Array.from(h.match(/../g) ?? [], (x) => parseInt(x, 16)));
+
 export const MODELS = {
   whatwg: {
     real: (inputs: string[]) => ({ version: `node ${process.version}, ada ${process.versions.ada ?? "?"}`, results: inputs.map(whatwgReal) }),
@@ -71,6 +92,14 @@ export const MODELS = {
     },
     model: (input: string) => pythonShape({ ...urlsplit(input) }),
     host: (r: Result) => (r === null || r.error !== null || r.hostname === null ? undefined : String(r.hostname)),
+  },
+  go: {
+    real: (_inputs: string[], out: string) => {
+      const r = harnessOutput(out, "go");
+      return { version: r.version, results: r.results.map(goShape) };
+    },
+    model: goModel,
+    host: (r: Result) => (r === null || r.error === true || r.hostname === "" ? undefined : fromHex(String(r.hostname)).toLowerCase()),
   },
 } satisfies Record<string, Oracle>;
 
