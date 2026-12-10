@@ -148,24 +148,27 @@ zero as decimal; RFC 3986 by its `IPv4address` and `IPv6address` rules.
 Each of these is what Node 26.2, Python 3.12.10, Go 1.27.1 and JDK 21.0.12 return, run through the
 harnesses in `scripts/oracle`.
 
-- **A backslash before `@`.** For `http://evil.com\@trusted.com/`, `new URL()` gives host
-  `evil.com`, because the URL Standard treats `\` as `/` in http URLs, and `urlsplit` gives
-  hostname `trusted.com`, with `evil.com\` as the username. Go and Java reject it.
-- **Leading zeros.** For `http://0177.0.0.1/`, WHATWG gives 127.0.0.1. Python, Go and Java report
-  the host as `0177.0.0.1` and then differ about what it is: Java's
-  `IPAddressUtil.validateNumericFormatV4` returns 177.0.0.1, Go's `netip.ParseAddr` rejects it, so
-  Go's dialer would look it up as a name, and glibc reads it as octal, 127.0.0.1.
-- **Java's null host.** For `http://a_b.com/`, `http://0x7f.1/`, `http://127.1/`, `http://faß.de/`
-  or `http://a.com:1:2/`, `new URI()` throws nothing and `getHost()` returns null: the authority
-  failed the server-based grammar and was kept as a registry-based one. Code that compares
-  `getHost()` with an allow-list sees null, and `HttpRequest.newBuilder` throws "unsupported URI".
-- **Extra colons.** For `http://a.com:1:2/`, Python's hostname is `a.com` and only `.port` raises.
-  Go 1.27 rejects it for http and https (the `urlstrictcolons` default since Go 1.26), but for any
-  other scheme takes the last colon: `foo://a.com:1:2/` has hostname `a.com:1` and port `2`.
-- **Characters that NFKC turns into delimiters.** For `https://a.com℀.evil.com/` (U+2100, which
-  NFKC turns into `a/c`), Python raises `ValueError`, Go accepts it with the character in the host,
-  Java keeps it as a registry-based authority, and the URL Standard maps it to `a/c` and fails on
-  the `/`.
+For `http://evil.com\@trusted.com/`, `new URL()` gives host `evil.com`, because the URL Standard
+treats `\` as `/` in http URLs, while `urlsplit` gives hostname `trusted.com`, with `evil.com\` as
+the username. Go and Java reject it.
+
+For `http://0177.0.0.1/`, WHATWG gives 127.0.0.1. Python, Go and Java report the host as
+`0177.0.0.1` and then differ about what it is: Java's `IPAddressUtil.validateNumericFormatV4`
+returns 177.0.0.1, Go's `netip.ParseAddr` rejects it, so Go's dialer would look it up as a name,
+and glibc reads it as octal, 127.0.0.1.
+
+For `http://a_b.com/`, `http://0x7f.1/`, `http://127.1/`, `http://faß.de/` or `http://a.com:1:2/`,
+Java's `new URI()` throws nothing and `getHost()` returns null: the authority failed the
+server-based grammar and was kept as a registry-based one. Code that compares `getHost()` with an
+allow-list sees null, and `HttpRequest.newBuilder` throws "unsupported URI".
+
+For `http://a.com:1:2/`, Python's hostname is `a.com` and only `.port` raises. Go 1.27 rejects it
+for http and https (the `urlstrictcolons` default since Go 1.26), but for any other scheme takes
+the last colon: `foo://a.com:1:2/` has hostname `a.com:1` and port `2`.
+
+For `https://a.com℀.evil.com/`, with U+2100, which NFKC turns into `a/c`, Python raises
+`ValueError`, Go accepts it with the character in the host, Java keeps it as a registry-based
+authority, and the URL Standard maps it to `a/c` and fails on the `/`.
 
 Across the corpus, 9,405 of the 100,000 inputs are accepted with a host by at least two of the real
 parsers, and on 3,394 of those they name different hosts (by pair: WHATWG and Python 3,027, WHATWG
@@ -189,7 +192,7 @@ follows the standard, which is what the web-platform-tests check:
 ## Tested
 
 ```
-npm test                                       # unit tests, WPT data, fuzzing
+npm test                                       # unit tests, WPT data, recorded oracle answers, fuzzing
 sh scripts/fetch-unicode.sh                    # adds the UTS 46 conformance file to npm test
 node scripts/oracle/run.ts corpus out 100000 1
 python -I scripts/oracle/python_urlsplit.py out/inputs.json out/python.json
@@ -232,6 +235,10 @@ models agree with both. Two bugs in the models came out on the way: the Java mod
 non-ASCII characters through the server-authority scan, which Java's escaped-octet rule does, and
 the WHATWG model still sent ASCII `xn--` hosts through IDNA, which the standard no longer does and
 the WPT data caught first.
+
+The real parsers' answers for 2,000 of these inputs, accepted ones first, are kept in
+`testdata/oracle-snapshot.json`, and a unit test holds the Python, Go and Java models to them, so
+that `npm test` and the mutation tests check the models without the other runtimes.
 
 **Fuzzing.** `test/fuzz.test.ts` builds URLs from awkward pieces with a fixed seed and requires
 that analysis never throws, that the text report is printable ASCII, and that the WHATWG model's
