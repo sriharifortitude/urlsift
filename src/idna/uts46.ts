@@ -3,6 +3,7 @@
 // Transitional_Processing=false, IgnoreInvalidPunycode=false, and
 // UseSTD3ASCIIRules and VerifyDnsLength both set to beStrict.
 
+import { codePoints, fromCodePoints } from "../text.ts";
 import { decode, encode } from "./punycode.ts";
 import { BIDI, BIDI_CLASSES, JOINING, JOINING_TYPES, MAPPINGS, STATUS, VIRAMA } from "./tables.ts";
 
@@ -48,18 +49,6 @@ const DISALLOWED = 2;
 
 const bidiClass = (cp: number): string => BIDI_CLASSES[lookup(bidi, cp)] ?? "L";
 const joiningType = (cp: number): string => JOINING_TYPES[lookup(joining, cp)] ?? "U";
-
-function codePoints(s: string): number[] {
-  const out: number[] = [];
-  for (const ch of s) out.push(ch.codePointAt(0) ?? 0);
-  return out;
-}
-
-function str(cps: readonly number[]): string {
-  let s = "";
-  for (let i = 0; i < cps.length; i += 4096) s += String.fromCodePoint(...cps.slice(i, i + 4096));
-  return s;
-}
 
 const isMark = (cp: number): boolean => /^\p{M}$/u.test(String.fromCodePoint(cp));
 
@@ -107,7 +96,7 @@ export interface Options {
 }
 
 function valid(label: readonly number[], opts: Options): boolean {
-  const s = str(label);
+  const s = fromCodePoints(label);
   if (s.normalize("NFC") !== s) return false;
   if (s.startsWith("xn--")) return false;
   if (label.includes(0x2e)) return false;
@@ -129,7 +118,7 @@ function processDomain(domain: string, opts: Options): { labels: number[][]; err
     if (s === VALID || s === DISALLOWED) mapped.push(cp);
     else mapped.push(...(mappings[s - 3] ?? []));
   }
-  const normalized = codePoints(str(mapped).normalize("NFC"));
+  const normalized = codePoints(fromCodePoints(mapped).normalize("NFC"));
   const labels: number[][] = [[]];
   for (const cp of normalized) {
     if (cp === 0x2e) labels.push([]);
@@ -143,7 +132,7 @@ function processDomain(domain: string, opts: Options): { labels: number[][]; err
         error = true;
         continue;
       }
-      const decoded = decode(str(label.slice(4)));
+      const decoded = decode(fromCodePoints(label.slice(4)));
       if (decoded === null) {
         error = true;
         continue;
@@ -164,7 +153,7 @@ export function toASCII(domain: string, opts: Options): string | null {
   const out: string[] = [];
   for (const label of labels) {
     if (label.every((cp) => cp < 0x80)) {
-      out.push(str(label));
+      out.push(fromCodePoints(label));
       continue;
     }
     const encoded = encode(label);
