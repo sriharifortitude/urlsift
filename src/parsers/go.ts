@@ -299,7 +299,7 @@ function empty(): GoURL {
 }
 
 function parseNoFragment(raw: string): GoURL {
-  // eslint-disable-next-line no-control-regex
+   
   if (/[\x00-\x1f\x7f]/.test(raw)) throw new GoError("net/url: invalid control character in URL");
   const url = empty();
   if (raw === "*") {

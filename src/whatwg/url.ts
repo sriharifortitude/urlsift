@@ -409,8 +409,8 @@ export function parse(input: string, base: UrlRecord | null = null): UrlRecord |
           state = S.Fragment;
         } else if (c === 0x20) {
           const next = s[p + 1];
-          url.path += next === 0x3f || next === 0x23 ? "%20" : " ";
-        } else if (c !== EOF) url.path += encode(c, C0);
+          url.path = (url.path as string) + (next === 0x3f || next === 0x23 ? "%20" : " ");
+        } else if (c !== EOF) url.path = (url.path as string) + encode(c, C0);
         break;
 
       case S.Query:

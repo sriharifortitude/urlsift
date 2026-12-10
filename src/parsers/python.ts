@@ -97,7 +97,7 @@ function checkBracketedNetloc(netloc: string): string | null {
 
 // _checknetloc: characters that NFKC turns into URL delimiters.
 function checkNetloc(netloc: string): string | null {
-  // eslint-disable-next-line no-control-regex
+   
   if (netloc === "" || /^[\x00-\x7f]*$/.test(netloc)) return null;
   const n = netloc.replace(/[@:#?]/g, "");
   const nfkc = n.normalize("NFKC");

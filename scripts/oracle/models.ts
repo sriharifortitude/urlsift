@@ -119,7 +119,7 @@ export const MODELS = {
       const r = pythonShape({ ...urlsplit(input) });
       return r && !r.error && r.hostname ? { ...r, numeric: modelLiteral(input, "python") } : r;
     },
-    host: (r: Result) => (r === null || r.error !== null || r.hostname === null ? undefined : String(r.hostname)),
+    host: (r: Result) => (r === null || r.error !== null || r.hostname === null ? undefined : (r.hostname as string)),
   },
   go: {
     real: (_inputs: string[], out: string) => {
@@ -127,7 +127,7 @@ export const MODELS = {
       return { version: r.version, results: r.results.map(goShape) };
     },
     model: goModel,
-    host: (r: Result) => (r === null || r.error === true || r.hostname === "" ? undefined : fromHex(String(r.hostname)).toLowerCase()),
+    host: (r: Result) => (r === null || r.error === true || r.hostname === "" ? undefined : fromHex(r.hostname as string).toLowerCase()),
   },
   java: {
     real: (_inputs: string[], out: string) => {
@@ -140,7 +140,7 @@ export const MODELS = {
       const t = readAll(input, ["java"])[0]?.target;
       return { ...r, v4: t?.kind === "address" && t.address.v === 4 ? t.text : null };
     },
-    host: (r: Result) => (r === null || r.error === true || r.host === null ? undefined : unbracket(String(r.host)).toLowerCase()),
+    host: (r: Result) => (r === null || r.error === true || r.host === null ? undefined : unbracket(r.host as string).toLowerCase()),
   },
 } satisfies Record<string, Oracle>;
 

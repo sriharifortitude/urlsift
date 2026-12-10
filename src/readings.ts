@@ -72,7 +72,7 @@ function readWhatwg(input: string): Reading {
     if (h.kind === "ipv4") target = addressTarget({ v: 4, bytes: [h.value >>> 24, (h.value >>> 16) & 255, (h.value >>> 8) & 255, h.value & 255] });
     else if (h.kind === "ipv6") target = addressTarget({ v: 6, pieces: h.value, zone: "" });
     else if (Object.hasOwn(SPECIAL, u.scheme)) target = nameTarget(h.value);
-    host = h.kind === "ipv4" || h.kind === "ipv6" ? (target as { text: string }).text : h.value;
+    host = h.kind === "ipv4" ? targetText(target) : h.kind === "ipv6" ? `[${targetText(target)}]` : h.value;
   }
   return {
     parser: "whatwg", accepted: true, error: null, scheme: u.scheme, username: u.username || null,
