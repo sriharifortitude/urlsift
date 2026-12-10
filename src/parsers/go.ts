@@ -31,12 +31,13 @@ export function fromBytes(s: string): string {
   return new TextDecoder().decode(bytes);
 }
 
+// Go's encoding modes that url.Parse uses. encodePathSegment and
+// encodeQueryComponent only serve the escaping functions, which are not
+// modelled, and unescape treats encodeUserPassword like encodePath.
 const PATH = 1;
-const PATH_SEGMENT = 2;
 const HOST = 4;
 const ZONE = 8;
 const USER_PASSWORD = 16;
-const QUERY_COMPONENT = 32;
 const FRAGMENT = 64;
 type Mode = number;
 
@@ -44,7 +45,7 @@ const isAlnum = (c: number): boolean => (c >= 0x61 && c <= 0x7a) || (c >= 0x41 &
 const ishex = (c: number): boolean => (c >= 0x30 && c <= 0x39) || (c >= 0x61 && c <= 0x66) || (c >= 0x41 && c <= 0x46);
 const unhex = (c: number): number => (c <= 0x39 ? c - 0x30 : (c | 0x20) - 0x61 + 10);
 
-export function shouldEscape(c: number, mode: Mode): boolean {
+function shouldEscape(c: number, mode: Mode): boolean {
   if (isAlnum(c)) return false;
   if ((mode === HOST || mode === ZONE) && "!$&'()*+,;=:[]<>\"".includes(String.fromCharCode(c))) return false;
   const ch = String.fromCharCode(c);
@@ -53,12 +54,6 @@ export function shouldEscape(c: number, mode: Mode): boolean {
     switch (mode) {
       case PATH:
         return ch === "?";
-      case PATH_SEGMENT:
-        return ch === "/" || ch === ";" || ch === "," || ch === "?";
-      case USER_PASSWORD:
-        return ch === "@" || ch === "/" || ch === "?" || ch === ":";
-      case QUERY_COMPONENT:
-        return true;
       case FRAGMENT:
         return false;
     }
@@ -105,7 +100,6 @@ function escape(s: string, mode: Mode): string {
   for (let i = 0; i < s.length; i++) {
     const c = s.charCodeAt(i);
     if (!shouldEscape(c, mode)) t += s[i];
-    else if (c === 0x20 && mode === QUERY_COMPONENT) t += "+";
     else t += "%" + (HEX_UPPER[c >> 4] ?? "") + (HEX_UPPER[c & 15] ?? "");
   }
   return t;
