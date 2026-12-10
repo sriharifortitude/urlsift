@@ -44,10 +44,10 @@ export function isRfc3986IPv6(s: string): boolean {
   }
   const halves = text.split("::");
   if (halves.length > 2) return false;
-  const groups = (h: string): string[] | null => (h === "" ? [] : h.split(":"));
+  const groups = (h: string): string[] => (h === "" ? [] : h.split(":"));
   const hi = groups(halves[0] ?? "");
-  const lo = halves.length === 2 ? groups(halves[1] ?? "") : [];
-  if (hi === null || lo === null || ![...hi, ...lo].every((g) => h16.test(g))) return false;
+  const lo = groups(halves[1] ?? "");
+  if (![...hi, ...lo].every((g) => h16.test(g))) return false;
   const n = hi.length + lo.length + tail;
   return halves.length === 1 ? n === 8 : n <= 7;
 }
@@ -92,8 +92,9 @@ export function rfc3986(input: string): Rfc3986 {
     const first = out.path.split("/")[0] ?? "";
     if (first.includes(":")) return fail("a relative reference's first segment cannot hold a colon");
   }
+  // The authority ends at the first "/", so the path after it is empty or
+  // starts with "/" as path-abempty requires.
   if (out.authority !== null) {
-    if (out.path !== "" && !out.path.startsWith("/")) return fail("path after an authority");
     let hostport = out.authority;
     const at = hostport.indexOf("@");
     if (at >= 0) {
