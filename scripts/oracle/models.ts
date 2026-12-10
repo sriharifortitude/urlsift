@@ -4,6 +4,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { goParse } from "../../src/parsers/go.ts";
+import { javaURI } from "../../src/parsers/java.ts";
 import { urlsplit } from "../../src/parsers/python.ts";
 import { api, parse } from "../../src/whatwg/url.ts";
 
@@ -78,6 +79,8 @@ function goModel(input: string): Result {
 
 const fromHex = (h: string): string => new TextDecoder().decode(Uint8Array.from(h.match(/../g) ?? [], (x) => parseInt(x, 16)));
 
+const errorShape = (r: Result): Result => (r === null || r.error ? { error: true } : r);
+
 export const MODELS = {
   whatwg: {
     real: (inputs: string[]) => ({ version: `node ${process.version}, ada ${process.versions.ada ?? "?"}`, results: inputs.map(whatwgReal) }),
@@ -100,6 +103,14 @@ export const MODELS = {
     },
     model: goModel,
     host: (r: Result) => (r === null || r.error === true || r.hostname === "" ? undefined : fromHex(String(r.hostname)).toLowerCase()),
+  },
+  java: {
+    real: (_inputs: string[], out: string) => {
+      const r = harnessOutput(out, "java");
+      return { version: `java ${r.version}`, results: r.results.map(errorShape) };
+    },
+    model: (input: string) => errorShape({ ...javaURI(input) }),
+    host: (r: Result) => (r === null || r.error === true || r.host === null ? undefined : unbracket(String(r.host)).toLowerCase()),
   },
 } satisfies Record<string, Oracle>;
 
