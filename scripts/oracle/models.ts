@@ -3,7 +3,9 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { type Address, dottedQuad, formatAddress, ipv6 } from "../../src/address.ts";
 import { goParse } from "../../src/parsers/go.ts";
+import { readAll } from "../../src/readings.ts";
 import { javaURI } from "../../src/parsers/java.ts";
 import { urlsplit } from "../../src/parsers/python.ts";
 import { api, parse } from "../../src/whatwg/url.ts";
@@ -53,20 +55,39 @@ function nodeDiffers(input: string, real: Result, model: Result): string | undef
   return undefined;
 }
 
+// A literal address as a harness prints it, in one form, without its zone.
+function addressText(s: unknown): string | null {
+  if (typeof s !== "string") return null;
+  const bare = s.replace(/%.*/, "");
+  const q = dottedQuad(bare);
+  const a: Address | null = q ? { v: 4, bytes: q } : ipv6(bare);
+  return a ? formatAddress(a) : `unparsed ${s}`;
+}
+
+// Where the model's client connects, as a literal, or null for a name.
+function modelLiteral(input: string, parser: "python" | "go" | "java"): string | null {
+  const t = readAll(input, [parser])[0]?.target;
+  return t?.kind === "address" ? formatAddress({ ...t.address, zone: "" } as Address) : null;
+}
+
 // Error messages are not compared, only where an error is raised.
 function pythonShape(r: Result): Result {
   if (r === null || r.error) return { error: true };
-  return { ...r, portError: r.portError !== null };
+  const out: Record<string, unknown> = { ...r, portError: r.portError !== null && r.portError !== false };
+  if ("numeric" in r) out.numeric = addressText(r.numeric);
+  return out;
 }
 
-const GO_FIELDS = ["scheme", "opaque", "user", "username", "password", "passwordSet", "host", "path", "rawPath", "omitHost", "forceQuery", "rawQuery", "fragment", "rawFragment", "hostname", "port"] as const;
+const GO_FIELDS = ["addr", "scheme", "opaque", "user", "username", "password", "passwordSet", "host", "path", "rawPath", "omitHost", "forceQuery", "rawQuery", "fragment", "rawFragment", "hostname", "port"] as const;
 const hex = (s: string): string => [...s].map((c) => c.charCodeAt(0).toString(16).padStart(2, "0")).join("");
 
 // The harness leaves out empty strings and false; both sides are filled in
 // to the same set of keys.
 function goShape(r: Result): Result {
   if (r === null || (r.error !== null && r.error !== undefined)) return { error: true };
-  return Object.fromEntries(GO_FIELDS.map((k) => [k, r[k] ?? (k === "user" || k === "passwordSet" || k === "omitHost" || k === "forceQuery" ? false : "")]));
+  const out: Record<string, unknown> = Object.fromEntries(GO_FIELDS.map((k) => [k, r[k] ?? (k === "user" || k === "passwordSet" || k === "omitHost" || k === "forceQuery" ? false : "")]));
+  out.addr = r.addr ? addressText(r.addr) : null;
+  return out;
 }
 
 function goModel(input: string): Result {
@@ -74,6 +95,7 @@ function goModel(input: string): Result {
   if (u.error !== null) return { error: true };
   const flat: Record<string, unknown> = { error: null, user: u.user !== null, username: hex(u.user?.username ?? ""), password: hex(u.user?.password ?? ""), passwordSet: u.user?.passwordSet ?? false, omitHost: u.omitHost, forceQuery: u.forceQuery };
   for (const k of ["scheme", "opaque", "host", "path", "rawPath", "rawQuery", "fragment", "rawFragment", "hostname", "port"] as const) flat[k] = hex(u[k]);
+  flat.addr = modelLiteral(input, "go");
   return goShape(flat);
 }
 
@@ -93,7 +115,10 @@ export const MODELS = {
       const r = harnessOutput(out, "python");
       return { version: `python ${r.version}`, results: r.results.map(pythonShape) };
     },
-    model: (input: string) => pythonShape({ ...urlsplit(input) }),
+    model: (input: string) => {
+      const r = pythonShape({ ...urlsplit(input) });
+      return r && !r.error && r.hostname ? { ...r, numeric: modelLiteral(input, "python") } : r;
+    },
     host: (r: Result) => (r === null || r.error !== null || r.hostname === null ? undefined : String(r.hostname)),
   },
   go: {
@@ -109,7 +134,12 @@ export const MODELS = {
       const r = harnessOutput(out, "java");
       return { version: `java ${r.version}`, results: r.results.map(errorShape) };
     },
-    model: (input: string) => errorShape({ ...javaURI(input) }),
+    model: (input: string) => {
+      const r = errorShape({ ...javaURI(input) });
+      if (r === null || r.error) return r;
+      const t = readAll(input, ["java"])[0]?.target;
+      return { ...r, v4: t?.kind === "address" && t.address.v === 4 ? t.text : null };
+    },
     host: (r: Result) => (r === null || r.error === true || r.host === null ? undefined : unbracket(String(r.host)).toLowerCase()),
   },
 } satisfies Record<string, Oracle>;

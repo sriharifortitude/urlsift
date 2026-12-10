@@ -8,6 +8,7 @@ hostname, port, username and password properties return.
 
 import json
 import platform
+import socket
 import sys
 from urllib.parse import urlsplit
 
@@ -30,11 +31,22 @@ def one(url):
         "port": None,
         "portError": None,
     }
+    if sys.platform == "linux" and r.hostname:
+        out["numeric"] = numeric(r.hostname)
     try:
         out["port"] = r.port
     except ValueError as e:
         out["portError"] = str(e)
     return out
+
+
+def numeric(host):
+    """The address glibc's getaddrinfo reads the host as, without DNS."""
+    try:
+        infos = socket.getaddrinfo(host, None, flags=socket.AI_NUMERICHOST)
+    except (socket.gaierror, UnicodeError, ValueError):
+        return None
+    return infos[0][4][0]
 
 
 def main():

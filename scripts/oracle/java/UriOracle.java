@@ -1,6 +1,6 @@
 // Runs new java.net.URI(s) over a JSON list of URLs.
 //
-//   java scripts/oracle/java/UriOracle.java inputs.json out.json
+//   java --add-exports java.base/sun.net.util=ALL-UNNAMED scripts/oracle/java/UriOracle.java inputs.json out.json
 //
 // The JSON reading and writing here handle exactly what run.ts writes: an
 // array of strings.
@@ -12,6 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import sun.net.util.IPAddressUtil;
 
 public class UriOracle {
     public static void main(String[] args) throws Exception {
@@ -44,7 +45,22 @@ public class UriOracle {
             + ",\"rawPath\":" + quote(u.getRawPath())
             + ",\"rawQuery\":" + quote(u.getRawQuery())
             + ",\"rawFragment\":" + quote(u.getRawFragment())
+            + ",\"v4\":" + v4(u.getHost())
             + "}";
+    }
+
+    // How InetAddress.getByName would read the host as an IPv4 literal,
+    // without looking anything up: null when it is not one.
+    static String v4(String host) {
+        if (host == null || host.startsWith("[")) return "null";
+        byte[] b;
+        try {
+            b = IPAddressUtil.validateNumericFormatV4(host);
+        } catch (IllegalArgumentException e) {
+            return "null";
+        }
+        if (b == null) return "null";
+        return quote((b[0] & 255) + "." + (b[1] & 255) + "." + (b[2] & 255) + "." + (b[3] & 255));
     }
 
     static String quote(String s) {

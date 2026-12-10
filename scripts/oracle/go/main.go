@@ -9,6 +9,7 @@ package main
 import (
 	"encoding/hex"
 	"encoding/json"
+	"net/netip"
 	"net/url"
 	"os"
 	"runtime"
@@ -32,6 +33,7 @@ type result struct {
 	RawFragment string  `json:"rawFragment,omitempty"`
 	Hostname    string  `json:"hostname,omitempty"`
 	Port        string  `json:"port,omitempty"`
+	Addr        string  `json:"addr,omitempty"`
 }
 
 func h(s string) string { return hex.EncodeToString([]byte(s)) }
@@ -46,6 +48,10 @@ func one(s string) result {
 		Scheme: h(u.Scheme), Opaque: h(u.Opaque), Host: h(u.Host), Path: h(u.Path), RawPath: h(u.RawPath),
 		OmitHost: u.OmitHost, ForceQuery: u.ForceQuery, RawQuery: h(u.RawQuery), Fragment: h(u.Fragment),
 		RawFragment: h(u.RawFragment), Hostname: h(u.Hostname()), Port: h(u.Port()),
+	}
+	// What the dialer would take as a literal address.
+	if a, err := netip.ParseAddr(u.Hostname()); err == nil {
+		r.Addr = a.String()
 	}
 	if u.User != nil {
 		r.User = true

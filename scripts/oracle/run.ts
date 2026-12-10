@@ -34,6 +34,8 @@ function check(parser: ParserName, out: string): number {
   inputs.forEach((input, i) => {
     const want = real.results[i] ?? null;
     const got = model.model(input);
+    // getaddrinfo is only asked on Linux, where it is glibc's.
+    if (want && got && !("numeric" in want)) delete got.numeric;
     const wantJson = JSON.stringify(want);
     const gotJson = JSON.stringify(got);
     if (wantJson === gotJson) {
