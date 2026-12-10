@@ -91,9 +91,9 @@ export function findings(input: string, readings: readonly Reading[], opts: Opti
     const what = t.class?.what ?? "";
     const hidden = t.kind === "address" && (/IPv6 address$/.test(what) || !input.toLowerCase().includes(key));
     if (hidden) {
-      const spellings = [...new Set(withTarget.filter((r) => ps.includes(r.parser)).map((r) => q(r.host ?? "")))];
-      add("US103", "high", `${names(ps)} connect${ps.length === 1 ? "s" : ""} to ${key} (${what}) from a host written as ${spellings.join(", ")}, which a check that compares text would not recognise`, ps);
-    } else add("US104", "medium", `${names(ps)} connect${ps.length === 1 ? "s" : ""} to ${key}: ${what}`, ps);
+      const spellings = [...new Set(withTarget.filter((r) => ps.includes(r.parser) && strip(r.host ?? "") !== key).map((r) => q(r.host)))];
+      add("US103", "high", `${names(ps)} connect${ps.length === 1 ? "s" : ""} to ${key}, ${what}, from a host written as ${spellings.join(" or ")}, which a check that compares text would not recognise`, ps);
+    } else add("US104", "medium", `${names(ps)} connect${ps.length === 1 ? "s" : ""} to ${key}, ${what}`, ps);
   }
 
   const ports = group(withTarget, (r) => (r.port === null ? undefined : String(r.port)));
