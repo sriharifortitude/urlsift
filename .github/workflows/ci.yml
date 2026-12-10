@@ -1,0 +1,141 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: lint, types, tests (node ${{ matrix.node }}, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        node: ["22.18", "24", "26"]
+        include:
+          - os: windows-latest
+            node: "26"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      # The conformance file is Unicode 17; older Nodes normalize with older
+      # Unicode data, so it is required on Node 26 only.
+      - if: matrix.node == '26'
+        run: sh scripts/fetch-unicode.sh
+      - run: npm test
+        env:
+          REQUIRE_UNICODE: ${{ matrix.node == '26' && '1' || '0' }}
+      - run: npm run build
+      - run: node dist/bin.js --version
+
+  data:
+    name: vendored WPT data and the generated IDNA table are what upstream says
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "26"
+      - run: sh scripts/fetch-wpt.sh
+      - run: sh scripts/fetch-unicode.sh
+      - run: node scripts/gen-idna.ts
+      - run: git diff --exit-code src/idna/tables.ts
+
+  differential:
+    name: each model against the real parser, 100,000 generated URLs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "26"
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12.10"
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version: "1.27.1"
+          cache: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - run: npm ci
+      - run: node scripts/oracle/run.ts corpus out 100000 1
+      - run: python -I scripts/oracle/python_urlsplit.py out/inputs.json out/python.json
+      - run: go run . ../../../out/inputs.json ../../../out/go.json
+        working-directory: scripts/oracle/go
+      - run: java --add-exports java.base/sun.net.util=ALL-UNNAMED scripts/oracle/java/UriOracle.java out/inputs.json out/java.json
+      - run: node scripts/oracle/run.ts check python out
+      - run: node scripts/oracle/run.ts check go out
+      - run: node scripts/oracle/run.ts check java out
+      - run: node scripts/oracle/run.ts check whatwg out
+      - run: node scripts/oracle/run.ts cross out
+      - run: node scripts/oracle/run.ts findings out
+
+  fuzz:
+    name: a longer run of the seeded fuzz tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "26"
+      - run: npm ci
+      - run: npx vitest run test/fuzz.test.ts
+        env:
+          FUZZ_ITERATIONS: "50000"
+
+  readme:
+    name: the README's demo is what the CLI prints
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "26"
+      - run: npm ci
+      - run: npm run build
+      - run: sh scripts/check-readme.sh
+
+  secrets:
+    name: credsweep over the full commit history
+    runs-on: ubuntu-latest
+    steps:
+      # A shallow clone would let credsweep report a false all-clear.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with: { go-version: '1.27' }
+      - run: go install github.com/sriharifortitude/credsweep/cmd/credsweep@v0.1.6
+      - run: credsweep scan .
