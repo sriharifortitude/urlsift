@@ -79,6 +79,13 @@ describe("findings", () => {
     expect(sev).toEqual([...sev].sort((x, y) => ["high", "medium", "low", "info"].indexOf(x) - ["high", "medium", "low", "info"].indexOf(y)));
   });
 
+  it("a scheme named like an Object.prototype property has no default port", () => {
+    for (const scheme of ["constructor", "toString", "hasOwnProperty", "__proto__"]) {
+      for (const r of readAll(`${scheme}://a/`)) expect(r.port === null || typeof r.port === "number", `${scheme} ${r.parser}`).toBe(true);
+    }
+    expect(readAll("constructor://a/").map((r) => r.port)).toEqual([null, null, null, null, null]);
+  });
+
   it("refuses input over the limit", () => {
     expect(() => analyze("http://a.com/" + "a".repeat(MAX_INPUT))).toThrow(RangeError);
   });

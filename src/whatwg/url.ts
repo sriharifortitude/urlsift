@@ -293,7 +293,7 @@ export function parse(input: string, base: UrlRecord | null = null): UrlRecord |
             const digits = buffer.replace(/^0+(?=.)/, "");
             if (digits.length > 5 || Number(digits) > 65535) return null;
             const port = Number(digits);
-            url.port = SPECIAL[url.scheme] === port && isSpecialScheme(url.scheme) ? null : port;
+            url.port = isSpecialScheme(url.scheme) && SPECIAL[url.scheme] === port ? null : port;
             buffer = "";
           }
           state = S.PathStart;

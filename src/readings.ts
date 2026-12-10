@@ -42,8 +42,9 @@ export interface Reading {
   target: Target | null;
 }
 
-const DEFAULT_PORTS: Record<string, number> = { http: 80, https: 443, ws: 80, wss: 443, ftp: 21 };
-const defaultPort = (scheme: string | null): number | null => DEFAULT_PORTS[(scheme ?? "").toLowerCase()] ?? null;
+// A Map, so that a scheme such as "constructor" finds nothing.
+const DEFAULT_PORTS = new Map([["http", 80], ["https", 443], ["ws", 80], ["wss", 443], ["ftp", 21]]);
+const defaultPort = (scheme: string | null): number | null => DEFAULT_PORTS.get((scheme ?? "").toLowerCase()) ?? null;
 
 function addressTarget(address: Address): Target {
   return { kind: "address", address, text: formatAddress(address), class: classify(address) };
@@ -76,7 +77,7 @@ function readWhatwg(input: string): Reading {
   }
   return {
     parser: "whatwg", accepted: true, error: null, scheme: u.scheme, username: u.username || null,
-    password: u.password || null, host, port: u.port ?? (SPECIAL[u.scheme] ?? null), path: serializePath(u),
+    password: u.password || null, host, port: u.port ?? defaultPort(u.scheme), path: serializePath(u),
     query: u.query, fragment: u.fragment, target,
   };
 }
