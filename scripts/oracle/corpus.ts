@@ -84,6 +84,28 @@ export const HAND_PICKED = [
   "http://[::1]:80/",
   "http://a_b.com/",
   "https://a.com\u2100.evil.com/",
+  // Edges of the parsers' character classes, authorities and IP literals.
+  "http://a/\u0080", "http://a/\u009f", "http://a/\u00a0", "http://a/\u00e9", "http://a/\u0000", "http://a/\u007f",
+  "http://\u00e9.com/", "http://a\u0000b/", "http://u\u0085@a/", "http://a/?\u0085#\u0085", "s:\u0085", "s:/\u00e9",
+  "HTTP://A.COM/", "h-t.t+p://a/", "1http://a/", "-http://a/", "s:", "s:#f", "s:?q", "//", "///a", "s://", "s:///a",
+  "http://@/", "http://a@/", "http://u:@a/", "http://:p@a/", "http://:@a/", "http://a:/", "http://:80/",
+  "http://a.com:99999999999/", "http://a.com:65536/", "http://a.com:+80/", "http://a.com:8a/",
+  "http://1.2.3.4.5/", "http://1.2.3/", "http://256.1.1.1/", "http://1.2.3.4:/", "http://01.2.3.4/", "http://1.2.3.04/",
+  "http://a-.com/", "http://-a.com/", "http://a.com-/", "http://1a.com/", "http://a.1com/", "http://a.c-1/", "http://a..b/",
+  "http://[::1.2.3.4]/", "http://[::ffff:1.2.3.4%25x]/", "http://[1:2:3:4:5:6:7:8:9]/", "http://[::12345]/", "http://[fe80::1%]/",
+  "http://[fe80::1%25]/", "http://[1::2::3]/", "http://[::1]:/", "http://[::1]x/", "http://[::1/", "http://::1]/", "http://a]/",
+  "http://[a]/", "http://[]/", "http://[:]/", "http://[1:2:3:4:5:6:7::]/", "http://[1:2:3:4:5:6:7:8::]/", "http://[1:2:3:4:5:6:1.2.3.4]/",
+  "http://[1:2:3:4:5:6:7:1.2.3.4]/", "http://[::1.2.3]/", "http://[::1.2.3.256]/", "http://[v1.x]/", "foo://[v1.x]/", "foo://[v.x]/",
+  "http://a/%zz", "http://a/%", "http://a/%a", "http://a/%41", "http://a/b c", "http://a/b|c", "http://a/b{c}", "http://a/b^c",
+  "http://a/b\"c", "http://a/b<c>", "http://a/b`c", "http://a/?a b", "http://a/#a b", "http://a/##", "http://a/??",
+  "http://u%40v@a/", "http://u%zz@a/", "http://u v@a/", "http://u;v@a/", "http://u[@a/", "http://a;b/", "http://a!$&'()*+,;=b/",
+  "http://a%2eb/", "http://a%00b/", "http://a%25b/", "mailto:a@b", "a:b#c", "a:/b", "a:b:c", "./a:b", "a/b:c",
+  "http://a\uff1fb/", "http://u\uff20a/", "http://a\uff0fb/", "http://a\uff1a80/", "http://\u00aa/", "http://\u2100/",
+  "http://[::1%]/", "http://[::1%%]/", "http://[::1%25%25]/", "http://[v1.]/", "http://[vg.x]/", "http://[V1.x]/",
+  "http://x[::1]/", "http://[::1]]/", "http://[[::1]/", "http://[::1]:x/", "http://[::1]:99999/", "http://[1.2.3.4]/",
+  "http://[::1.2.3.04]/", "http://[::01.2.3.4]/", "http://[1:2:3:4:5:6:7:8]/", "http://[1:2:3:4:5:6:7:12345]/",
+  "http://[0:0:0:0:0:0:0:0:0]/", "http://[:1:2:3:4:5:6:7]/", "http://[1:2:3:4:5:6:7:]/", "http://[::1:2:3:4:5:6:7]/",
+  "http://[1::2:3:4:5:6:7]/", "http://[1::]/", "http://[::]/",
 ];
 
 export function corpus(count: number, seed: number): string[] {

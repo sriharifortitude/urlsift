@@ -13,7 +13,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { analyze } from "../../src/findings.ts";
-import { corpus } from "./corpus.ts";
+import { corpus, HAND_PICKED } from "./corpus.ts";
 import { MODELS, type Oracle, type ParserName } from "./models.ts";
 
 const [mode, a, b, c] = process.argv.slice(2);
@@ -107,8 +107,11 @@ function snapshot(out: string, count: number): number {
   const inputs = readJson<string[]>(join(out, "inputs.json"));
   const parsers = ["python", "go", "java"] as const;
   const real = Object.fromEntries(parsers.map((p) => [p, MODELS[p].real(inputs, out)]));
-  const accepted = (i: number): boolean => parsers.some((p) => !real[p]?.results[i]?.error);
-  const order = [...inputs.keys()].sort((x, y) => Number(accepted(y)) - Number(accepted(x)) || x - y).slice(0, count).sort((x, y) => x - y);
+  // The hand-picked inputs, then those Java accepts, then Go, then Python:
+  // Java and Go reject most generated URLs, and a rejection exercises little.
+  const accepts = (p: (typeof parsers)[number], i: number): boolean => !real[p]?.results[i]?.error;
+  const rank = (i: number): number => (i < HAND_PICKED.length ? 0 : accepts("java", i) ? 1 : accepts("go", i) ? 2 : accepts("python", i) ? 3 : 4);
+  const order = [...inputs.keys()].sort((x, y) => rank(x) - rank(y) || x - y).slice(0, count).sort((x, y) => x - y);
   const snap = {
     note: "Real parser output for part of the scripts/oracle corpus; written by run.ts snapshot. Do not edit.",
     versions: Object.fromEntries(parsers.map((p) => [p, real[p]?.version])),

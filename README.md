@@ -170,9 +170,9 @@ For `https://a.com℀.evil.com/`, with U+2100, which NFKC turns into `a/c`, Pyth
 `ValueError`, Go accepts it with the character in the host, Java keeps it as a registry-based
 authority, and the URL Standard maps it to `a/c` and fails on the `/`.
 
-Across the corpus, 9,405 of the 100,000 inputs are accepted with a host by at least two of the real
-parsers, and on 3,394 of those they name different hosts (by pair: WHATWG and Python 3,027, WHATWG
-and Go 910, Python and Go 358, WHATWG and Java 219, Go and Java 29, Python and Java none). The
+Across the corpus, 9,461 of the 100,000 inputs are accepted with a host by at least two of the real
+parsers, and on 3,403 of those they name different hosts (by pair: WHATWG and Python 3,034, WHATWG
+and Go 918, Python and Go 360, WHATWG and Java 225, Go and Java 30, Python and Java none). The
 corpus is built to be awkward, so the rate says nothing about real traffic.
 
 Node's own `URL` departs from the URL Standard in three ways that the comparison found. The model
@@ -217,28 +217,32 @@ included, which the web-platform-tests leave out
 ([ADR 3](docs/adr/0003-idna-from-the-unicode-tables.md)).
 
 **Each model against the real parser.** `scripts/oracle` generates 100,000 URLs from a fixed seed
-(a grammar of schemes, separators, userinfo, about 130 hosts, ports and paths, then random
-insertions, deletions and duplications of awkward characters), runs each real parser over all of
+(167 hand-picked edge cases, then a grammar of schemes, separators, userinfo, about 130 hosts,
+ports and paths, with random insertions, deletions and duplications of awkward characters), runs each real parser over all of
 them in one process, and compares every field the parser exposes. Locally, with Python 3.12.10,
 Go 1.27.1, JDK 21.0.12 and Node 26.2.0:
 
 | Real parser | Identical | of which rejected by both | Known differences | Unexplained |
 | --- | --- | --- | --- | --- |
-| Python `urlsplit`, with hostname, port, username, password | 100,000 | 3,066 | 0 | 0 |
-| Go `url.Parse`, every field, with `Hostname()` and `Port()` | 100,000 | 50,932 | 0 | 0 |
-| Java `new URI()`: raw components, host, port | 100,000 | 85,048 | 0 | 0 |
+| Python `urlsplit`, with hostname, port, username, password | 100,000 | 3,098 | 0 | 0 |
+| Go `url.Parse`, every field, with `Hostname()` and `Port()` | 100,000 | 50,912 | 0 | 0 |
+| Java `new URI()`: raw components, host, port | 100,000 | 85,001 | 0 | 0 |
 | Node's `URL`, every attribute | 99,740 | | 260 | 0 |
 
-The Go harness also reports what `netip.ParseAddr` makes of each hostname (535 are addresses), and
-the Java harness what `IPAddressUtil.validateNumericFormatV4` makes of each host (294 are); the
+The Go harness also reports what `netip.ParseAddr` makes of each hostname (547 are addresses), and
+the Java harness what `IPAddressUtil.validateNumericFormatV4` makes of each host (297 are); the
 models agree with both. Two bugs in the models came out on the way: the Java model did not let
 non-ASCII characters through the server-authority scan, which Java's escaped-octet rule does, and
 the WHATWG model still sent ASCII `xn--` hosts through IDNA, which the standard no longer does and
 the WPT data caught first.
 
-The real parsers' answers for 2,000 of these inputs, accepted ones first, are kept in
+The real parsers' answers for 2,000 of these inputs are kept in
 `testdata/oracle-snapshot.json`, and a unit test holds the Python, Go and Java models to them, so
-that `npm test` and the mutation tests check the models without the other runtimes.
+that `npm test` and the mutation tests check the models without the other runtimes. They are
+the hand-picked inputs, then inputs Java accepts, then Go, then Python, since a rejection exercises
+little of a parser: Java accepts 1,927 of them, Go 1,747 and Python 1,946. A second test holds each
+reading's fields (scheme, userinfo, host, port, path, query, fragment, and whether the client gets
+an address or a name) to the same answers, and the WHATWG readings to Node's `URL`.
 
 **Fuzzing.** `test/fuzz.test.ts` builds URLs from awkward pieces with a fixed seed and requires
 that analysis never throws, that the text report is printable ASCII, and that the WHATWG model's
