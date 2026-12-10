@@ -4,6 +4,7 @@
 //   node scripts/oracle/run.ts check PARSER OUT            compare OUT/PARSER.json with the model
 //   node scripts/oracle/run.ts cross OUT                   where the real parsers disagree
 //   node scripts/oracle/run.ts findings OUT                how often each finding fires
+//   node scripts/oracle/run.ts snapshot OUT [COUNT]        keep real answers in testdata
 //
 // The real parsers are run over OUT/inputs.json by the harness next to this
 // file (python_urlsplit.py, go/main.go, java/UriOracle.java), one process per
@@ -98,6 +99,27 @@ function findingCounts(out: string): number {
   return 0;
 }
 
+// Keeps the real parsers' answers for part of the corpus in testdata, so that
+// the unit tests (and the mutation tests built on them) hold the models to
+// the real parsers without the runtimes. Inputs that at least one real parser
+// accepts come first, since they say more.
+function snapshot(out: string, count: number): number {
+  const inputs = readJson<string[]>(join(out, "inputs.json"));
+  const parsers = ["python", "go", "java"] as const;
+  const real = Object.fromEntries(parsers.map((p) => [p, MODELS[p].real(inputs, out)]));
+  const accepted = (i: number): boolean => parsers.some((p) => !real[p]?.results[i]?.error);
+  const order = [...inputs.keys()].sort((x, y) => Number(accepted(y)) - Number(accepted(x)) || x - y).slice(0, count).sort((x, y) => x - y);
+  const snap = {
+    note: "Real parser output for part of the scripts/oracle corpus; written by run.ts snapshot. Do not edit.",
+    versions: Object.fromEntries(parsers.map((p) => [p, real[p]?.version])),
+    inputs: order.map((i) => inputs[i]),
+    results: Object.fromEntries(parsers.map((p) => [p, order.map((i) => real[p]?.results[i] ?? null)])),
+  };
+  writeFileSync(join("testdata", "oracle-snapshot.json"), JSON.stringify(snap) + "\n");
+  console.log(`testdata/oracle-snapshot.json: ${order.length} inputs`);
+  return 0;
+}
+
 function main(): number {
   if (mode === "corpus" && a) {
     mkdirSync(a, { recursive: true });
@@ -109,7 +131,8 @@ function main(): number {
   if (mode === "check" && a && b && a in MODELS) return check(a as ParserName, b);
   if (mode === "cross" && a) return cross(a);
   if (mode === "findings" && a) return findingCounts(a);
-  console.error("usage: run.ts corpus OUT [COUNT] [SEED] | check PARSER OUT | cross OUT | findings OUT");
+  if (mode === "snapshot" && a) return snapshot(a, Number(b ?? 2000));
+  console.error("usage: run.ts corpus OUT [COUNT] [SEED] | check PARSER OUT | cross OUT | findings OUT | snapshot OUT [COUNT]");
   return 2;
 }
 
