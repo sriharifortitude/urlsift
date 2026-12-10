@@ -1,0 +1,3 @@
+web-platform-tests/wpt, url/resources/, commit 2821c8cd0feb707e0d4ef5c06ba8a660c6ba89ba.
+scripts/fetch-wpt.sh downloads them again and compares.
+Licensed under the 3-Clause BSD License (https://github.com/web-platform-tests/wpt/blob/master/LICENSE.md).
