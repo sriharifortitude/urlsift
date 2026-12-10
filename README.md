@@ -217,7 +217,7 @@ included, which the web-platform-tests leave out
 ([ADR 3](docs/adr/0003-idna-from-the-unicode-tables.md)).
 
 **Each model against the real parser.** `scripts/oracle` generates 100,000 URLs from a fixed seed
-(a grammar of schemes, separators, userinfo, about 160 hosts, ports and paths, then random
+(a grammar of schemes, separators, userinfo, about 130 hosts, ports and paths, then random
 insertions, deletions and duplications of awkward characters), runs each real parser over all of
 them in one process, and compares every field the parser exposes. Locally, with Python 3.12.10,
 Go 1.27.1, JDK 21.0.12 and Node 26.2.0:
