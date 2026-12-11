@@ -46,7 +46,8 @@ describe("Punycode", () => {
     const r = rng(7);
     const alphabet = "abcxyzABCXYZ0189-";
     const failures: string[] = [];
-    for (let n = 0; n < 30000; n++) {
+    // SAMPLE=N runs a 1/N share, for the mutation runs.
+    for (let n = 0; n < 30000 / Number(process.env.SAMPLE ?? 1); n++) {
       let s = "";
       const len = 1 + Math.floor(r() * (n % 3 === 0 ? 24 : 8));
       for (let k = 0; k < len; k++) s += alphabet[Math.floor(r() * alphabet.length)];

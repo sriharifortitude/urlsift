@@ -2,11 +2,16 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { formatAddress } from "../src/address.ts";
+import { HAND_PICKED } from "../scripts/oracle/corpus.ts";
 import { MODELS } from "../scripts/oracle/models.ts";
 import { readAll, type Reading, targetText } from "../src/readings.ts";
 
 // The fields of each reading, held against what the real parsers answered
 // (testdata/oracle-snapshot.json) and, for WHATWG, against Node's URL.
+
+// SAMPLE=N, as in oracle-snapshot.test.ts: hand-picked inputs and every Nth other.
+const SAMPLE = Number(process.env.SAMPLE ?? 1);
+const sampled = (i: number): boolean => i < HAND_PICKED.length || i % SAMPLE === 0;
 
 type Rec = Record<string, unknown>;
 const snap = JSON.parse(readFileSync(join(import.meta.dirname, "..", "testdata", "oracle-snapshot.json"), "utf8")) as {
@@ -31,6 +36,7 @@ function check(parser: "python" | "go" | "java", want: (rec: Rec) => { fields: R
   const failures: string[] = [];
   let accepted = 0;
   snap.inputs.forEach((input, i) => {
+    if (!sampled(i)) return;
     const rec = snap.results[parser][i] ?? { error: true };
     const [r] = readAll(input, [parser]);
     if (!r) throw new Error("no reading");
@@ -45,7 +51,7 @@ function check(parser: "python" | "go" | "java", want: (rec: Rec) => { fields: R
     const bad = w.target(r);
     if (bad) failures.push(`${JSON.stringify(input)}: ${bad}`);
   });
-  expect(accepted).toBeGreaterThan(300);
+  expect(accepted).toBeGreaterThan(300 / SAMPLE);
   expect(failures.slice(0, 10)).toEqual([]);
 }
 
@@ -108,7 +114,8 @@ describe("readings against recorded real parser output", () => {
   it("whatwg: Node's URL, apart from the known differences", () => {
     const failures: string[] = [];
     let accepted = 0;
-    for (const input of snap.inputs) {
+    for (const [i, input] of snap.inputs.entries()) {
+      if (!sampled(i)) continue;
       const real = MODELS.whatwg.real([input]).results[0] ?? null;
       if (MODELS.whatwg.known(input, real, MODELS.whatwg.model(input))) continue;
       const [r] = readAll(input, ["whatwg"]);
@@ -136,7 +143,7 @@ describe("readings against recorded real parser output", () => {
       if (r.target?.kind === "name" && r.target.name !== real.hostname) failures.push(`${JSON.stringify(input)}: name ${r.target.name}`);
       if (r.target?.kind === "address" && String(real.hostname).replace(/^\[|\]$/g, "") !== r.target.text) failures.push(`${JSON.stringify(input)}: address ${r.target.text}`);
     }
-    expect(accepted).toBeGreaterThan(600);
+    expect(accepted).toBeGreaterThan(600 / SAMPLE);
     expect(failures.slice(0, 10)).toEqual([]);
   });
 });
