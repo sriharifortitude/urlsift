@@ -108,6 +108,10 @@ export const HAND_PICKED = [
   "http://[1::2:3:4:5:6:7]/", "http://[1::]/", "http://[::]/",
   "*", "a/*", "/%2a", "#%41", "http://a%41b/", "http://a%c3%a9/", "http://a/%2F", "http://a/x?%zz", "http://a/#%zz", "http://a/#a%23b",
   "http://[fe80::1%25en%30]/", "http://[fe80::1%25%41]/", "http://[fe80::1%25%2F]/", "http://[fe80::1%25%20]/", "http://[fe80::1%25%3]/",
+  "http://[v12.x]/", "http://[v1.x\u00e9]/", "http://[xv1.x]/", "http://[::1:2:3:4:5:6:7:8]/", "http://[1::2:3:4:5:6:7:8]/",
+  "http://[1:2:3:4:5:6:7::8]/", "http://[:::]/", "http://[::1::]/", "http://[1:::2]/", "http://[12345::1]/", "http://[::ffff:1.2.3.4.5]/",
+  "http://[::ffff:256.1.1.1]/", "http://[::ffff:1.2.3]/", "http://[::%25x]/", "http://[1:2:3:4:5:6:7:8%25x]/", "http://[0::0:0]/",
+  "http://[::ffff:01.2.3.4]/", "http://[::g]/", "http://[1:2:3:4:5:6:1.2.3.4:1]/", "http://[]x/", "http://a[b]/", "http://[a]b/",
 ];
 
 export function corpus(count: number, seed: number): string[] {
