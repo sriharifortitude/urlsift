@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { classify, classifyName, dottedQuad, formatAddress, inetAton, ipv6, javaTextToV4 } from "../src/address.ts";
-import { allowed, analyze, MAX_INPUT } from "../src/findings.ts";
+import { HAND_PICKED } from "../scripts/oracle/corpus.ts";
+import { allowed, analyze, MAX_INPUT, SEVERITIES } from "../src/findings.ts";
 import { isRfc3986IPv6, rfc3986 } from "../src/parsers/rfc3986.ts";
 import { readAll } from "../src/readings.ts";
 
@@ -268,9 +269,27 @@ describe("finding messages", () => {
     expect(ids("http://a.com/é")).not.toContain("US111");
   });
 
+  it("lists the parsers behind each finding", () => {
+    const parsers = (url: string): Record<string, string[]> => Object.fromEntries(analyze(url).findings.map((f) => [f.id, f.parsers]));
+    expect(parsers("ftp://a.com\\@xn--fa-hia.de:443/")).toEqual({
+      US101: ["whatwg", "python"], US105: ["whatwg", "python"], US106: ["rfc3986", "go", "java"], US107: ["whatwg", "python"], US108: ["python"], US110: [],
+    });
+    expect(parsers("http://a\tb.com/").US109).toEqual([]);
+    expect(parsers("http://[fe80::1%25eth0]/").US112).toEqual(["python", "go", "java"]);
+    expect(parsers("http://a.com\\@b.com/")).toMatchObject({ US106: ["rfc3986", "go", "java"] });
+    expect(analyze("http://a.com\\@b.com/", { allow: ["a.com", "x.com"] }).findings.find((f) => f.id === "US102")?.parsers).toEqual(["whatwg", "python"]);
+  });
+
   it("orders by severity and then number", () => {
+    for (const url of HAND_PICKED) {
+      const f = analyze(url, { allow: ["a.com"] }).findings;
+      const keys = f.map((x) => SEVERITIES.indexOf(x.severity) * 1000 + Number(x.id.slice(2)));
+      expect(keys, url).toEqual([...keys].sort((x, y) => x - y));
+    }
     expect(ids("http://a.com\\@0x7f.1/")).toEqual(["US101", "US103", "US106", "US107", "US108", "US110"]);
     expect(ids("http://u@127.0.0.1/a/../b")).toEqual(["US104", "US107", "US108"]);
+    // WHATWG's plain 127.0.0.1 is found before Python's hidden 10.0.0.1.
+    expect(ids("http://127.0.0.1\\@0xa000001/")).toEqual(["US101", "US103", "US104", "US106", "US107", "US108", "US110"]);
   });
 
   it("names the limit when it refuses an input", () => {

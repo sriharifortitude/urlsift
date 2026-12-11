@@ -37,6 +37,7 @@ describe("command line", () => {
   it("reads a file, skipping blank lines, and --allow", () => {
     const r = run(["--allow", "a.com", "--file", "list.txt"], { "list.txt": "http://a.com/\r\n\r\nhttp://a.com\\@b.com/\n" });
     expect(r.out.split("\n").filter((l) => l.startsWith("http")).length).toBe(2);
+    expect(r.out.split("\n\n")).toHaveLength(3);
     expect(r.out).toContain("US102 high");
   });
 

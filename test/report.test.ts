@@ -33,6 +33,12 @@ describe("text report", () => {
     );
   });
 
+  it("leaves out an empty username, and shows a port of 0", () => {
+    const out = text([analyze("http://@a.com:0/", { parsers: ["python", "java"] })]);
+    expect(out).toContain("  python   host a.com, port 0, path /; connects to a.com\n");
+    expect(out).toContain("  java     host a.com, port 0, path /; connects to a.com\n");
+  });
+
   it("counts by severity, highest first", () => {
     expect(text([analyze("http://a.com\\@0x7f.1/")]).split("\n").at(-2)).toBe("6 finding(s): 2 high, 2 low, 2 info");
   });
