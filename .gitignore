@@ -3,5 +3,5 @@
 /testdata/unicode/
 /out/
 /reports/
-/.stryker-tmp/
+/.stryker-tmp*/
 __pycache__/
