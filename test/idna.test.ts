@@ -93,6 +93,23 @@ describe("domain to ASCII", () => {
     expect(toASCII("אa.com", plain)).toBeNull();
     expect(toASCII("אב.com", plain)).toBe("xn--4dbc.com");
   });
+  it("applies the joiner rules of RFC 5892 appendix A", () => {
+    // ZWNJ between dual-joining letters, transparent marks skipped; ZWJ only after a virama.
+    expect(toASCII("\u0628\u200c\u0628.com", plain)).toBe("xn--ngba799q.com");
+    expect(toASCII("\u0628\u064b\u200c\u0628.com", plain)).toBe("xn--ngba8ho06i.com");
+    expect(toASCII("\u0628\u200c\u064b\u0628.com", plain)).toBe("xn--ngba8hn06i.com");
+    expect(toASCII("\u0915\u094d\u200d\u0937.com", plain)).toBe("xn--11b2ezcw70k.com");
+    expect(toASCII("\u0915\u094d\u200c\u0937.com", plain)).toBe("xn--11b2ezcs70k.com");
+    for (const bad of ["\u0628\u200d\u0628.com", "a\u200cb.com", "\u0628\u200c.com", "\u200c\u0628.com"]) expect(toASCII(bad, plain), bad).toBeNull();
+  });
+  it("applies each bidi rule, and rejects a label that starts with a mark", () => {
+    expect(toASCII("\u05d0\u0301.com", plain)).toBe("xn--lsa15l.com");
+    expect(toASCII("a\u0301.com", plain)).toBe("xn--1ca.com");
+    expect(toASCII("a1.\u05d0.com", plain)).toBe("a1.xn--4db.com");
+    expect(toASCII("\u05d01.com", plain)).toBe("xn--1-zhc.com");
+    expect(toASCII("\u05d0\u0661\u05d0.com", plain)).toBe("xn--4dba84b.com");
+    for (const bad of ["1a.\u05d0.com", "\u05d0\u0661\u05d01.com", "\u0301a.com"]) expect(toASCII(bad, plain), bad).toBeNull();
+  });
   it("applies the strict options when asked", () => {
     const strict = { useStd3AsciiRules: true, verifyDnsLength: true };
     expect(toASCII("a_b.com", plain)).toBe("a_b.com");
