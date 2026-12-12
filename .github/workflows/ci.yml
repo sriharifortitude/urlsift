@@ -65,7 +65,8 @@ jobs:
 
   differential:
     name: each model against the real parser, 100,000 generated URLs
-    runs-on: ubuntu-latest
+    # The Python model describes 3.12.10, which setup-python has for 24.04 and not 26.04.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:

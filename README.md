@@ -242,7 +242,9 @@ that `npm test` and the mutation tests check the models without the other runtim
 the hand-picked inputs, then inputs Java accepts, then Go, then Python, since a rejection exercises
 little of a parser: Java accepts 1,902 of them, Go 1,727 and Python 1,924. A second test holds each
 reading's fields (scheme, userinfo, host, port, path, query, fragment, and whether the client gets
-an address or a name) to the same answers, and the WHATWG readings to Node's `URL`.
+an address or a name) to the same answers, and the WHATWG readings to Node's `URL` on Node 24
+and later. Node 22's `URL` follows an older version of the standard (`^` in paths, `/..` in
+non-special paths) and differs on 7 of these inputs, so CI skips that comparison there.
 
 **Fuzzing.** `test/fuzz.test.ts` builds URLs from awkward pieces with a fixed seed and requires
 that analysis never throws, that the text report is printable ASCII, and that the WHATWG model's
