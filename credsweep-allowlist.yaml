@@ -1,7 +1,13 @@
 allow:
   - fingerprint: 4a9cdcb378d77ca494a4b6e5b7cbe1af26677fd52e51e3a41847eb3001241c00
     reason: >-
-      scripts/oracle/models.ts: `password: ... u.user?.passwordSet`, the Go model's Userinfo field being copied into the comparison shape. Code, not a secret.
+      scripts/oracle/models.ts, line 74: the Go model's Userinfo flag for whether a password was
+      present, copied into the comparison shape. Code, not a secret.
   - fingerprint: c272ffb69b2563e395b84cc2ca7e07e71820dada3dddf08a7a079f1c6045bd42
     reason: >-
-      src/readings.ts: `password: r.user?.passwordSet ? ...`, the Go reading's password taken from the parsed URL. Code, not a secret.
+      src/readings.ts, line 144: the Go reading's password flag taken from the parsed URL. Code,
+      not a secret.
+  - fingerprint: ffbb3259e3639f019ac349cefebca99056390fbcebdcf309bf89affb45a4a62c
+    reason: >-
+      credsweep-allowlist.yaml as of commit ca3835e, whose reason text quoted the src/readings.ts
+      expression above. The reasons no longer quote code. Not a secret.
