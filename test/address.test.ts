@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Address, classify, classifyName, dottedQuad, formatAddress, inetAton, ipv6, javaTextToV4 } from "../src/address.ts";
+import { type Address, classify, classifyName, dottedQuad, formatAddress, inetAton, ipv6, javaTextToV4, pythonAddress, pythonIdna } from "../src/address.ts";
 
 // Edges of the literal readers and of each classified range.
 
@@ -174,5 +174,38 @@ describe("classification", () => {
     expect(classifyName("instance-data.ec2.internal")).toEqual({ kind: "metadata", what: "the EC2 metadata service's name" });
     expect(classifyName("x.metadata")).toBeNull();
     expect(classifyName("instance-data.example")).toBeNull();
+  });
+});
+
+// Cases marked "CI" are getaddrinfo answers recorded on CI's Linux runner (Python 3.12.10,
+// glibc); the others follow encodings.idna and glibc's __inet6_scopeid_pton.
+describe("Python's socket module on glibc", () => {
+  const text = (h: string): string | null => {
+    const a = pythonAddress(h);
+    return a === null ? null : formatAddress(a);
+  };
+  it("encodes with IDNA 2003 first", () => {
+    expect(text("\uff11\uff12\uff17.0.0.1")).toBe("127.0.0.1"); // CI
+    expect(text("\uff11\uff12\uff170")).toBe("0.0.4.246"); // CI
+    expect(text("\uff11\uff12\uff17.0.0.01")).toBe("127.0.0.1"); // CI
+    expect(text("a..b")).toBeNull(); // CI
+    expect(pythonIdna("1\u00ad27.0.0.1")).toBe("127.0.0.1");
+    expect(pythonIdna("a.b.")).toBe("a.b.");
+    expect(pythonIdna("b\u00fccher.de")).toBeNull();
+  });
+  it("stops at an embedded NUL", () => {
+    expect(text("8\u00000")).toBe("0.0.0.8"); // CI
+    expect(text("127\u0000.127.0.1")).toBe("0.0.0.127"); // CI
+    expect(text("0\u0000xg.1;x")).toBe("0.0.0.0"); // CI
+  });
+  it("takes an IPv6 scope only as a decimal index", () => {
+    expect(text("fe80::1%25eth0")).toBeNull(); // CI
+    expect(text("fe80::1%eth0")).toBeNull(); // CI
+    expect(text("::ffff:1.2.3.4%25x")).toBeNull(); // CI
+    expect(text("fe80::1%25")).toBe("fe80::1%25"); // CI: fe80::1
+    expect(text("::1%2541")).toBe("::1%2541"); // CI: ::1
+    expect(text("::1")).toBe("::1"); // CI
+    expect(text("fe80::1%4294967295")).toBe("fe80::1%4294967295");
+    expect(text("fe80::1%4294967296")).toBeNull();
   });
 });

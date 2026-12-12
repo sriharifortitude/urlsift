@@ -58,6 +58,65 @@ export function inetAton(s: string): number[] | null {
   return fromParts(parts);
 }
 
+const ASCII = /^[\x00-\x7f]*$/;
+// The dots Python's idna codec splits on.
+const IDNA_DOTS = /[.。．｡]/;
+// RFC 3454 table B.1: characters nameprep maps to nothing.
+const NAMEPREP_B1 = new Set([0xad, 0x34f, 0x1806, 0x180b, 0x180c, 0x180d, 0x200b, 0x200c, 0x200d, 0x2060, 0xfeff,
+  ...Array.from({ length: 16 }, (_, i) => 0xfe00 + i)]);
+const nameprepB1 = (s: string): string => [...s].filter((c) => !NAMEPREP_B1.has(c.codePointAt(0) ?? 0)).join("");
+
+// Python's "idna" codec (encodings.idna, IDNA 2003), which socket.getaddrinfo
+// applies to a str host. Returns null where Python raises UnicodeError, and
+// also where a label would need Punycode: an xn-- label is never an address,
+// so the exact encoding does not matter here. Nameprep is approximated by
+// table B.1, lower-casing and NFKC with the runtime's Unicode version rather
+// than 3.2; for the characters that can make an address, the two agree.
+export function pythonIdna(host: string): string | null {
+  if (ASCII.test(host)) {
+    const labels = host.split(".");
+    if (labels.slice(0, -1).some((l) => l.length === 0 || l.length >= 64)) return null;
+    return (labels.at(-1) ?? "").length >= 64 ? null : host;
+  }
+  const labels = host.split(IDNA_DOTS);
+  const trailing = labels.length > 1 && labels.at(-1) === "" ? "." : "";
+  if (trailing) labels.pop();
+  const out: string[] = [];
+  for (const label of labels) {
+    const l = ASCII.test(label) ? label : nameprepB1(label).toLowerCase().normalize("NFKC");
+    if (!ASCII.test(l) || l.length === 0 || l.length >= 64) return null;
+    out.push(l);
+  }
+  return out.join(".") + trailing;
+}
+
+// What glibc's getaddrinfo reads a host as with AI_NUMERICHOST, after Python
+// has encoded it: C sees the string up to an embedded NUL; IPv4 is read the
+// inet_aton way, and IPv6 with a scope after "%" only if the scope is a
+// decimal interface index. glibc also takes an interface name as the scope of
+// a link-local address when the machine has that interface; that is not
+// modelled, and such a host is read as a name.
+export function glibcNumeric(host: string): Address | null {
+  const nul = host.indexOf("\0");
+  const s = nul < 0 ? host : host.slice(0, nul);
+  const four = inetAton(s);
+  if (four !== null) return { v: 4, bytes: four };
+  if (!s.includes(":")) return null;
+  const pct = s.indexOf("%");
+  const six = ipv6(pct < 0 ? s : s.slice(0, pct));
+  if (six === null || six.v !== 6) return null;
+  if (pct < 0) return six;
+  const scope = s.slice(pct + 1);
+  if (!/^[0-9]+$/.test(scope) || BigInt(scope) > 0xffffffffn) return null;
+  return { ...six, zone: scope };
+}
+
+// Where Python's socket module connects for a hostname, if it is an address.
+export function pythonAddress(hostname: string): Address | null {
+  const encoded = pythonIdna(hostname);
+  return encoded === null ? null : glibcNumeric(encoded);
+}
+
 // sun.net.util.IPAddressUtil.textToNumericFormatV4 (JDK 21), which
 // InetAddress.getByName uses: 1 to 4 decimal parts, leading zeros read as
 // decimal.

@@ -136,7 +136,7 @@ export function findings(input: string, readings: readonly Reading[], opts: Opti
   const nonAscii = withTarget.filter((r) => /[^\x00-\x7f]/.test(r.host ?? ""));
   const mapped = withTarget.find((r) => r.parser === "whatwg" && /[^\x00-\x7f]/.test(input) && r.host !== null);
   if (nonAscii.length > 0 || (mapped && /(^|\.)xn--/.test(mapped.host ?? ""))) {
-    add("US111", "info", "the host is not ASCII: WHATWG maps it with UTS 46, Python's socket module would encode it with IDNA 2003 (not modelled), and Go and Java pass it on as it is", nonAscii.map((r) => r.parser));
+    add("US111", "info", "the host is not ASCII: WHATWG maps it with UTS 46, Python's socket module encodes it with IDNA 2003, and Go and Java pass it on as it is", nonAscii.map((r) => r.parser));
   }
   const zoned = withTarget.filter((r) => r.target.kind === "address" && r.target.address.v === 6 && r.target.address.zone !== "");
   if (zoned.length > 0) {

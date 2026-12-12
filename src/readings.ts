@@ -2,7 +2,7 @@
 // built on that parser would connect. Offline: a host that is not an IP
 // literal in that client's reading stays a name.
 
-import { type Address, classify, classifyName, dottedQuad, formatAddress, inetAton, ipv6, javaTextToV4, type AddressClass } from "./address.ts";
+import { type Address, classify, classifyName, dottedQuad, formatAddress, ipv6, javaTextToV4, pythonAddress, type AddressClass } from "./address.ts";
 import { fromBytes, goParse, goParseAddr } from "./parsers/go.ts";
 import { javaURI } from "./parsers/java.ts";
 import { urlsplit } from "./parsers/python.ts";
@@ -105,15 +105,15 @@ function splitUserinfo(u: string | null): [string | null, string | null] {
   return c < 0 ? [u, null] : [u.slice(0, c), u.slice(c + 1)];
 }
 
-// Python hands the hostname to socket.getaddrinfo; glibc reads IPv4 the
-// inet_aton way. A non-ASCII name would go through Python's IDNA 2003 codec
-// first, which is not modelled: the name is shown as it is.
+// Python hands the hostname to socket.getaddrinfo, which encodes it with the
+// IDNA 2003 codec before glibc reads it (pythonAddress). A name is shown as
+// urlsplit returns it.
 function readPython(input: string): Reading {
   const r = urlsplit(input);
   if (r.error !== null) return rejected("python", `urlsplit raises ValueError (${r.error})`);
   let target: Target | null = null;
   if (r.hostname !== null) {
-    const a = v4(inetAton(r.hostname)) ?? (r.hostname.includes(":") ? ipv6(r.hostname) : null);
+    const a = pythonAddress(r.hostname);
     target = a ? addressTarget(a) : nameTarget(r.hostname);
   }
   return {
