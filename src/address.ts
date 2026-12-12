@@ -93,10 +93,12 @@ export function pythonIdna(host: string): string | null {
 // What glibc's getaddrinfo reads a host as with AI_NUMERICHOST, after Python
 // has encoded it: C sees the string up to an embedded NUL; IPv4 is read the
 // inet_aton way, and IPv6 with a scope after "%" only if the scope is a
-// decimal interface index. glibc also takes an interface name as the scope of
-// a link-local address when the machine has that interface; that is not
-// modelled, and such a host is read as a name.
-export function glibcNumeric(host: string): Address | null {
+// decimal interface index. For a link-local or node- or link-local multicast
+// address, glibc first tries the scope as an interface name, which succeeds
+// only on a machine with that interface. With interfaceNames, such a scope is
+// taken as if the interface exists, which is what a check for internal
+// addresses needs; without it, as if it does not.
+export function glibcNumeric(host: string, interfaceNames = true): Address | null {
   const nul = host.indexOf("\0");
   const s = nul < 0 ? host : host.slice(0, nul);
   const four = inetAton(s);
@@ -107,14 +109,17 @@ export function glibcNumeric(host: string): Address | null {
   if (six === null || six.v !== 6) return null;
   if (pct < 0) return six;
   const scope = s.slice(pct + 1);
-  if (!/^[0-9]+$/.test(scope) || BigInt(scope) > 0xffffffffn) return null;
-  return { ...six, zone: scope };
+  if (/^[0-9]+$/.test(scope) && BigInt(scope) <= 0xffffffffn) return { ...six, zone: scope };
+  const p0 = six.pieces[0] ?? 0;
+  const local = (p0 & 0xffc0) === 0xfe80 || ((p0 & 0xff00) === 0xff00 && ((p0 & 0xf) === 1 || (p0 & 0xf) === 2));
+  return interfaceNames && local && scope !== "" ? { ...six, zone: scope } : null;
 }
 
-// Where Python's socket module connects for a hostname, if it is an address.
-export function pythonAddress(hostname: string): Address | null {
+// Where Python's socket module connects for a hostname, if it is an address;
+// interfaceNames as for glibcNumeric.
+export function pythonAddress(hostname: string, interfaceNames = true): Address | null {
   const encoded = pythonIdna(hostname);
-  return encoded === null ? null : glibcNumeric(encoded);
+  return encoded === null ? null : glibcNumeric(encoded, interfaceNames);
 }
 
 // sun.net.util.IPAddressUtil.textToNumericFormatV4 (JDK 21), which

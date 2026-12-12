@@ -70,7 +70,7 @@ function nodeDiffers(_input: string, real: Result, model: Result): string | unde
 
 // glibc takes an interface name as the zone of a link-local or node-local
 // address when the machine has that interface (__inet6_scopeid_pton), so the
-// answer depends on the runner; the model reads such a host as a name.
+// answer depends on the runner; the check uses the model as if it does not.
 function glibcInterfaceZone(_input: string, real: Result, model: Result): string | undefined {
   if (real === null || model === null || real.error || model.error) return undefined;
   if (typeof real.numeric !== "string" || model.numeric !== null) return undefined;
@@ -148,7 +148,7 @@ export const MODELS = {
       const r = pythonShape({ ...urlsplit(input) });
       if (!r || r.error || !r.hostname) return r;
       // The harness asks getaddrinfo about the hostname whatever the port.
-      const a = pythonAddress(r.hostname as string);
+      const a = pythonAddress(r.hostname as string, false);
       return { ...r, numeric: a ? formatAddress({ ...a, zone: "" } as Address) : null };
     },
     host: (r: Result) => (r === null || r.error !== null || r.hostname === null ? undefined : (r.hostname as string)),

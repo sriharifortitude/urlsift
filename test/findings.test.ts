@@ -231,11 +231,12 @@ describe("finding messages", () => {
     expect(message("http://[::1]/", "US104")).toBe("whatwg, rfc3986, python, go, java connect to ::1, IPv6 loopback");
     const zoned = analyze("http://[fe80::1%25eth0]/").findings;
     expect(zoned.map((f) => f.id)).toEqual(["US101", "US104", "US104", "US106", "US112"]);
-    expect(zoned[1]?.message).toBe("go connects to fe80::1%eth0, IPv6 link-local (fe80::/10)");
-    // glibc takes only a decimal scope (or a local interface's name, not modelled), so Python
-    // leaves this to the resolver as a name.
-    expect(zoned[4]?.message).toBe("go, java read an IPv6 zone identifier, which picks the network interface");
-    expect(message("http://[fe80::1%eth0]/", "US112")).toBe("java reads an IPv6 zone identifier, which picks the network interface");
+    expect(zoned[2]?.message).toBe("go connects to fe80::1%eth0, IPv6 link-local (fe80::/10)");
+    // glibc takes "25eth0" as an interface name, on a machine that has one by that name.
+    expect(zoned[4]?.message).toBe("python, go, java read an IPv6 zone identifier, which picks the network interface");
+    expect(message("http://[fe80::1%eth0]/", "US112")).toBe("python, java read an IPv6 zone identifier, which picks the network interface");
+    // Not link-local: glibc takes only a decimal zone, so Python resolves this as a name.
+    expect(message("http://[::ffff:1.2.3.4%25x]/", "US112")).toBe("go, java read an IPv6 zone identifier, which picks the network interface");
     expect(message("http://[fe80::1%251]/", "US112")).toBe("python, go, java read an IPv6 zone identifier, which picks the network interface");
   });
 
@@ -278,7 +279,7 @@ describe("finding messages", () => {
       US101: ["whatwg", "python"], US105: ["whatwg", "python"], US106: ["rfc3986", "go", "java"], US107: ["whatwg", "python"], US108: ["python"], US110: [],
     });
     expect(parsers("http://a\tb.com/").US109).toEqual([]);
-    expect(parsers("http://[fe80::1%25eth0]/").US112).toEqual(["go", "java"]);
+    expect(parsers("http://[fe80::1%25eth0]/").US112).toEqual(["python", "go", "java"]);
     expect(parsers("http://a.com\\@b.com/")).toMatchObject({ US106: ["rfc3986", "go", "java"] });
     expect(analyze("http://a.com\\@b.com/", { allow: ["a.com", "x.com"] }).findings.find((f) => f.id === "US102")?.parsers).toEqual(["whatwg", "python"]);
   });

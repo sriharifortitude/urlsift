@@ -198,14 +198,22 @@ describe("Python's socket module on glibc", () => {
     expect(text("127\u0000.127.0.1")).toBe("0.0.0.127"); // CI
     expect(text("0\u0000xg.1;x")).toBe("0.0.0.0"); // CI
   });
-  it("takes an IPv6 scope only as a decimal index", () => {
-    expect(text("fe80::1%25eth0")).toBeNull(); // CI
-    expect(text("fe80::1%eth0")).toBeNull(); // CI
+  it("takes an IPv6 scope as a decimal index, or as an interface name if the address is link-local", () => {
+    // On a runner without these interfaces:
+    expect(pythonAddress("fe80::1%25eth0", false)).toBeNull(); // CI
+    expect(pythonAddress("fe80::1%eth0", false)).toBeNull(); // CI
+    // Where they exist, glibc connects; the reading assumes so.
+    expect(text("fe80::1%eth0")).toBe("fe80::1%eth0");
+    expect(text("ff02::1%lo")).toBe("ff02::1%lo");
+    expect(text("fe80::1%")).toBeNull();
     expect(text("::ffff:1.2.3.4%25x")).toBeNull(); // CI
+    expect(text("2001:db8::1%eth0")).toBeNull();
     expect(text("fe80::1%25")).toBe("fe80::1%25"); // CI: fe80::1
     expect(text("::1%2541")).toBe("::1%2541"); // CI: ::1
     expect(text("::1")).toBe("::1"); // CI
     expect(text("fe80::1%4294967295")).toBe("fe80::1%4294967295");
-    expect(text("fe80::1%4294967296")).toBeNull();
+    expect(pythonAddress("fe80::1%4294967296", false)).toBeNull();
+    // A link-local zone is tried as an interface name first, and names can be all digits.
+    expect(text("fe80::1%4294967296")).toBe("fe80::1%4294967296");
   });
 });
