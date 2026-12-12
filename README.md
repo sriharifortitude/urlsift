@@ -250,7 +250,14 @@ serialization parses back to itself. CI runs 50,000; a local run of 50,000 passe
 feeds inputs at the 8,192-character limit made of runs of `%`, `@`, `[`, dots, `0x`, `xn--` digits
 and non-ASCII letters; locally the slowest took about 100 ms.
 
-**Mutation testing.** MUTATION_RESULTS
+**Mutation testing.** Stryker 10.1.1 over every file in `src/` except the generated IDNA table
+and the two entry points (`bin.ts`, `index.ts`), run in six groups by `scripts/mutate-groups.sh` on 2026-12-12: of 5,713 mutants, 5,045 were
+killed and 93 timed out (89.9% detected), 518 survived and 57 ran no test. By file, detection
+runs from 77.9% in `parsers/java.ts` (134 survivors) to 97.7% in `readings.ts`. The runs use
+`SAMPLE=5`, which keeps the hand-picked recorded answers and one in five of the rest, and a fifth
+of the Punycode comparison, so a mutant only the skipped inputs would catch counts as survived.
+176 static mutants (values computed once when a module loads) were left out and not measured,
+since Stryker reruns the whole suite for each one.
 
 ## Not tested, and not done
 
