@@ -231,7 +231,19 @@ Go 1.27.1, JDK 21.0.12 and Node 26.2.0:
 
 The Go harness also reports what `netip.ParseAddr` makes of each hostname (551 are addresses), and
 the Java harness what `IPAddressUtil.validateNumericFormatV4` makes of each host (297 are); the
-models agree with both. Two bugs in the models came out on the way: the Java model did not let
+models agree with both. On Linux, which here means CI's Ubuntu 24.04 runner, the Python harness
+also asks glibc's `getaddrinfo` with `AI_NUMERICHOST` about each of the 17,968 hostnames (4,352
+are addresses), and the model agrees on all of them. Before that, the CI runs disagreed on about
+2,500 (2,503 on one run and 2,492 on the next, with the same code). Of the 2,492, 2,320 were the
+check's fault: it took the model's answer from where the client connects, which is nowhere when
+the port is invalid, while the harness asks about the hostname regardless. The other 172 were the
+model's: glibc takes an IPv6 zone only as a decimal index, so `[fe80::1%25eth0]` goes to the
+resolver as a name; Python encodes the host with IDNA 2003 before glibc sees it, so `１２７.0.0.1`
+in fullwidth digits connects to 127.0.0.1; and C reads the host only up to an embedded NUL. glibc
+also takes an interface name as the zone of a link-local address when the machine has that
+interface, so that answer can change from one runner to the next; the check counts it as a known
+difference, and the model reads such a host as a name. Two bugs in the models came out earlier:
+the Java model did not let
 non-ASCII characters through the server-authority scan, which Java's escaped-octet rule does, and
 the WHATWG model still sent ASCII `xn--` hosts through IDNA, which the standard no longer does and
 the WPT data caught first.
@@ -270,8 +282,11 @@ since Stryker reruns the whole suite for each one.
 - Names are not resolved, by design. A host that resolves to an internal address is not found, and
   neither is DNS rebinding.
 - The Python target assumes glibc on Linux. The harness checks it with `getaddrinfo` and
-  `AI_NUMERICHOST` only when it runs on Linux, which is in CI; I have not run that check myself.
-  The IDNA 2003 encoding Python's socket module applies to non-ASCII names is not modelled.
+  `AI_NUMERICHOST` only when it runs on Linux, which is CI; the model matches all 100,000 answers
+  from CI's Ubuntu 24.04 runner. Python's IDNA 2003 encoding is modelled only as far as it can
+  turn a host into an address (nameprep approximated by NFKC and lower-casing), and an interface
+  name as the zone of a link-local address, which glibc accepts if the machine has that
+  interface, is read as a name.
 - Each model describes one version: Python 3.12.10, Go 1.27.1, JDK 21. Others differ: Python's
   `urlsplit` has changed in patch releases, and Go changed colon handling in 1.26.
 - Relative references are parsed without a base URL. `java.net.URL` (as opposed to `URI`),

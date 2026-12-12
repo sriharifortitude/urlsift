@@ -3,7 +3,7 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { type Address, dottedQuad, formatAddress, ipv6 } from "../../src/address.ts";
+import { type Address, dottedQuad, formatAddress, ipv6, pythonAddress } from "../../src/address.ts";
 import { decode } from "../../src/idna/punycode.ts";
 import { toASCII } from "../../src/idna/uts46.ts";
 import { goParse } from "../../src/parsers/go.ts";
@@ -68,6 +68,22 @@ function nodeDiffers(_input: string, real: Result, model: Result): string | unde
   return undefined;
 }
 
+// glibc takes an interface name as the zone of a link-local or node-local
+// address when the machine has that interface (__inet6_scopeid_pton), so the
+// answer depends on the runner; the model reads such a host as a name.
+function glibcInterfaceZone(_input: string, real: Result, model: Result): string | undefined {
+  if (real === null || model === null || real.error || model.error) return undefined;
+  if (typeof real.numeric !== "string" || model.numeric !== null) return undefined;
+  if (JSON.stringify({ ...real, numeric: null }) !== JSON.stringify({ ...model, numeric: null })) return undefined;
+  const host = String(real.hostname);
+  const pct = host.indexOf("%");
+  const a = pct < 0 ? null : ipv6(host.slice(0, pct));
+  if (a === null || a.v !== 6 || /^[0-9]+$/.test(host.slice(pct + 1))) return undefined;
+  const p0 = a.pieces[0] ?? 0;
+  const local = (p0 & 0xffc0) === 0xfe80 || ((p0 & 0xff00) === 0xff00 && ((p0 & 0xf) === 1 || (p0 & 0xf) === 2));
+  return local ? "glibc took an interface name that this machine has as the zone of a link-local address" : undefined;
+}
+
 // A literal address as a harness prints it, in one form, without its zone.
 function addressText(s: unknown): string | null {
   if (typeof s !== "string") return null;
@@ -130,9 +146,13 @@ export const MODELS = {
     },
     model: (input: string) => {
       const r = pythonShape({ ...urlsplit(input) });
-      return r && !r.error && r.hostname ? { ...r, numeric: modelLiteral(input, "python") } : r;
+      if (!r || r.error || !r.hostname) return r;
+      // The harness asks getaddrinfo about the hostname whatever the port.
+      const a = pythonAddress(r.hostname as string);
+      return { ...r, numeric: a ? formatAddress({ ...a, zone: "" } as Address) : null };
     },
     host: (r: Result) => (r === null || r.error !== null || r.hostname === null ? undefined : (r.hostname as string)),
+    known: glibcInterfaceZone,
   },
   go: {
     real: (_inputs: string[], out: string) => {
